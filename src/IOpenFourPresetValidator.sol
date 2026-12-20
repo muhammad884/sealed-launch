@@ -1,0 +1,9 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+// Copied from four-meme-community/openfour-docs (MIT). Only the import path changed (flat layout).
+import {OpenFourTypes} from "./OpenFourTypes.sol";
+
+interface IOpenFourPresetValidator {
+    function validate(uint256 presetId, OpenFourTypes.TokenInitParams calldata params) external view;
+}
