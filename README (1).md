@@ -1,0 +1,125 @@
+# Sealed-Launch
+
+[![tests](https://github.com/muhammad884/sealed-launch/actions/workflows/test.yml/badge.svg)](https://github.com/muhammad884/sealed-launch/actions)
+
+**Fairer token launches with sealed bids.** Bidders commit a hash of their amount, reveal it later, and tokens are split by public rules that anyone can recompute. Built for the BNB Privacy Hackathon, Four.meme / OpenFour track.
+
+- **Live demo (browser simulation):** https://sealed-launch-eta.vercel.app
+- **Real run on BSC testnet (chain ID 97), contract v2:** [SealedLaunch on BscScan](https://testnet.bscscan.com/address/0xd6e0e1a70f21fe736dab048707c8770d6d7b6a00)
+- **Earlier v1 run (kept for history):** [v1 on BscScan](https://testnet.bscscan.com/address/0xac950ce10a280b11ac4a953c36f3ef1bf5c626c8)
+- **License:** MIT
+- **Status:** prototype. Testnet only. **Not audited.**
+
+## The problem
+
+On an open launch, bots and large wallets see what others buy and move first. Small buyers get worse prices and smaller allocations. Sealed-Launch hides each amount until everyone has committed, then settles all bids together.
+
+**Target users:** token creators who want a launch that is harder to game, and buyers who want to know the rules cannot change mid-sale.
+
+## How it works
+
+1. **Commit.** Each bidder sends `hash(version, chainId, contract, wallet, amount, salt)` plus a fixed deposit. The amount stays hidden.
+2. **Reveal.** After the commit window, bidders open their amount (up to the per-wallet `maxBid`) and pay `amount x price` in full.
+3. **Settle.** After the reveal window anyone calls `settle()`. Deposits of bidders who never revealed are forfeited to the creator.
+4. **Claim.** If total demand is above supply, each bidder gets `floor(amount x supply / totalDemand)`; otherwise they get what they asked for. The refund is `paid - cost + deposit`.
+5. **Sweep.** Once every revealer has claimed, the creator can recover the rounding dust with `sweepDust()`.
+
+Anyone can recompute the allocation from the public reveals. On chain, the contract itself checks each reveal against its commitment; salts are never published.
+
+## What changed in v2
+
+| Change | Why |
+|---|---|
+| Each window must last at least 30 minutes (`MIN_WINDOW`) | Stops a creator from making the reveal window too short and keeping the deposits. |
+| Per-wallet cap `maxBid` | Limits cheap demand inflation by a single wallet. |
+| `claim()` never blocks the BNB refund | If the sale token refuses transfers, the tokens are recorded in `owed` and pulled later with `claimTokens()`. The bidder's BNB is not trapped. |
+| `sweepDust()` | The creator can recover rounding dust after all revealers have claimed. |
+| `fund()` checks the amount actually received | Rejects fee-on-transfer tokens. |
+| `rulesHash` also covers the creator and `maxBid`; withdrawals emit events | Better public verification and tracking. |
+
+The browser simulation was updated to match: exact integer maths (BigInt), the `maxBid` rule, a more honest verify page, and four extra tests.
+
+## What is in this repo (and what is simulated)
+
+| Part | What it is | Status |
+|---|---|---|
+| `index.html` | Browser **simulation** of the full flow with **demo data** (no chain, no real tokens). Includes 16 in-browser tests, a verify page and the threat model. | Working, deployed on Vercel |
+| `src/SealedLaunch.sol` | Solidity contract (v2) with the same logic. | Tested in CI (36 Foundry tests) and run on BSC testnet |
+| `test/Mock.sol` | Open-mint ERC-20 used as the sale token. **Testnet only.** | Test helper |
+| `scripts/` | Deploy and demo-run scripts (viem). | Used for the testnet run |
+| `build/` | ABI and bytecode for the scripts, rebuilt by CI from the contract. | Generated |
+| `deployments/` | Addresses and transaction hashes of the testnet runs. | Real data |
+
+Everything the live site shows under "Demo" is synthetic. The **Testnet proof** page links to the real contract on BscScan.
+
+## Testnet run (real, v2)
+
+A script deployed the contract (5 transactions) and four **demo wallets controlled by one person** played the flow: 4 commits, 3 reveals, settle, 3 claims, creator withdraw and dust sweep (17 transactions). Windows: 40 minutes commit, 35 minutes reveal. Supply 1000, total demand 1500:
+
+| Bidder | Demand | Allocated |
+|---|---|---|
+| Bob | 600 | 400 |
+| Cara | 500 | 333 |
+| Dan | 400 | 266 |
+| Eli | committed, never revealed | 0 (deposit forfeited) |
+
+After `sweepDust()`, the script read 0 tokens left in the contract. This shows the mechanism works. It does **not** show that independent users used it. Transaction hashes are in `deployments/demo-run-97.json`.
+
+## Tests
+
+- **In-browser (16):** wrong wallet, copied commitment, wrong launch ID, reveal before/after window, double reveal, wrong salt, wrong amount, over- and under-subscription with refund maths, wallet splitting (within 1 token of rounding), bid above the cap, zero or fractional amount, double commit, commit after the window, forfeited deposit. Run them on the live site under More > Tests.
+- **Foundry (36, including fuzz tests):** the same cases on the contract, plus payment checks, creator-only functions, a reentrancy attack on `claim`, an event check (commit emits no amount), conservation of tokens and BNB, the minimum windows, the bid cap, a token that blocks transfers, a fee-on-transfer token, window boundaries and the dust sweep. They run on every push in GitHub Actions (solc 0.8.28, EVM `paris`).
+
+Reproduce:
+
+```
+curl -L https://foundry.paradigm.xyz | bash && foundryup
+forge install foundry-rs/forge-std --no-git
+forge test
+```
+
+## Deploy your own (BSC testnet only)
+
+```
+npm install
+node scripts/keygen.mjs      # makes a testnet-only key in .env, prints the address
+# send ~0.25 tBNB to that address
+node scripts/deploy.mjs      # refuses any chain other than 97
+node scripts/demo.mjs        # full flow with 4 demo wallets (about 75 minutes of waiting)
+```
+
+`COMMIT_SECONDS` must be at least 2000 and `REVEAL_SECONDS` at least 1900, because each window must last 30 minutes. `.env` is ignored by git. Never commit keys.
+
+## Privacy model (short)
+
+Hidden during commit: the amount and the salt. Public: wallet, commitment hash, timing, the fixed deposit. After reveal: every amount, total demand, allocations. **Never hidden:** wallet addresses and network metadata such as IP. Full detail in [docs/privacy-model.md](docs/privacy-model.md).
+
+## Known limitations
+
+- Commit-reveal hides amounts only until reveal. It does not stop all front-running, and a bidder who sees others' reveals can skip their own (the deposit discourages this but does not prevent it).
+- No identity layer. Splitting money over wallets does not raise allocation, and `maxBid` is per wallet, so neither is full Sybil protection.
+- Overbidding is still cheap: unfilled escrow is refunded, so the cost of inflating demand is mainly locked capital and the deposit. `maxBid` limits it per wallet but does not remove it. A price floor would help.
+- The creator can bid from their own wallets and can set a very low price. Creators and tokens are not vetted.
+- If the sale token blocks transfers, the bidder's BNB refund is safe, but the tokens stay in `owed` until the token allows transfers again. Tokens still need to be vetted.
+- `sweepDust()` works only after every revealer has claimed. A revealer who never claims blocks it.
+- The contract is unaudited and untested beyond the tests above and one testnet run.
+- The browser simulation and the contract use different hash functions (SHA-256 vs keccak256) with the same fields. They are not byte-identical.
+
+## Misuse risks
+
+A fair-looking launch mechanism can still front a bad token. Sealed bids do not judge the token, the team or the creator's own bids. Anyone building on this should add token checks, audits and disclosure.
+
+## OpenFour / Four.meme path (not integrated)
+
+OpenFour Hub lets builders create custom launch mechanisms. **We have not integrated with it.** We have not read the Hub's contract interface yet. Plan: read the interfaces in the four-meme-community repositories, then wrap Sealed-Launch as a pre-launch allocation stage whose result seeds a Four.meme launch, followed by a security review.
+
+## Next milestones
+
+1. Connect the front end to the contract with a wallet.
+2. Independent security review.
+3. Read OpenFour Hub interfaces and write an adapter design.
+4. Price floor, minimum bid and creator-bid disclosure.
+
+## Prior work and credits
+
+Commit-reveal is a well-known technique. This code was written for this hackathon, with AI assistance (Claude). Tests and the testnet runs are our own. Libraries: viem (scripts) and Foundry/forge-std (tests).
