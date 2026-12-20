@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sealed-Launch · Wallet app</title>
+<style>
+:root{--bg:#fff;--fg:#0f2a37;--mut:#5b6b75;--card:#f4f7f8;--bd:#d9e2e6;--ac:#f2a33c;--acfg:#3a2500;--ok:#1a7f4b;--bad:#b3261e;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#0c1a22;--fg:#eaf2f5;--mut:#9fb3bd;--card:#14272f;--bd:#233a45;--ok:#5fd39b;--bad:#ff8a80}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0}body{background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:env(safe-area-inset-top,0) 14px calc(24px + env(safe-area-inset-bottom,0))}
+main{max-width:560px;margin:0 auto}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 0}
+h1{font-size:20px;margin:0}h2{font-size:16px;margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin:12px 0}
+.warn{background:var(--ac);color:var(--acfg);border-radius:12px;padding:10px 12px;font-size:14px;margin:4px 0}
+.btn{background:var(--ac);color:var(--acfg);border:0;border-radius:10px;padding:11px 14px;font:inherit;font-weight:600;cursor:pointer;min-height:44px}
+.btn:disabled{opacity:.5}.btn.alt{background:transparent;color:var(--fg);border:1px solid var(--bd)}
+input{width:100%;padding:11px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);font:inherit;margin:4px 0 10px}
+label{font-size:13px;color:var(--mut)}
+.r{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--bd);font-size:14px}
+.r span{color:var(--mut)}.r b{text-align:right;word-break:break-all}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+#msg{margin:10px 0;min-height:22px;font-size:14px;word-break:break-word}.ok{color:var(--ok)}.bad{color:var(--bad)}
+small{color:var(--mut)}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Sealed-Launch</h1><button class="btn" id="conn">Connect wallet</button></header>
+<div class="warn"><b>BSC testnet only.</b> Prototype, not audited. Do not use real funds.</div>
+
+<div class="card">
+  <h2>Launch contract</h2>
+  <label for="addr">Contract address</label>
+  <input id="addr" autocomplete="off" spellcheck="false">
+  <button class="btn alt" id="load">Load launch</button>
+</div>
+
+<div id="msg"></div>
+
+<div class="card" id="info" hidden><h2>Launch</h2><div id="rows"></div></div>
+
+<div class="card" id="mine" hidden>
+  <h2>Your bid</h2>
+  <div id="status" style="margin-bottom:10px"></div>
+
+  <div id="secCommit" hidden>
+    <label for="amt">Amount (whole tokens)</label>
+    <input id="amt" inputmode="numeric" placeholder="e.g. 500">
+    <button class="btn" id="bCommit">Commit (pay deposit)</button>
+    <p><small>A random salt is created and saved in this browser before you send. Copy it as a backup. If you lose it, you cannot reveal and the deposit is forfeited.</small></p>
+  </div>
+
+  <div id="secReveal" hidden>
+    <label for="ramt">Amount (whole tokens)</label>
+    <input id="ramt" inputmode="numeric">
+    <label for="rsalt">Salt (0x…, 32 bytes)</label>
+    <input id="rsalt" autocomplete="off" spellcheck="false">
+    <div class="row"><button class="btn" id="bReveal">Reveal and pay</button><button class="btn alt" id="bCopy">Copy salt</button></div>
+  </div>
+
+  <div class="row">
+    <button class="btn" id="bSettle" hidden>Settle launch</button>
+    <button class="btn" id="bClaim" hidden>Claim tokens and refund</button>
+    <button class="btn" id="bTokens" hidden>Pull pending tokens</button>
+  </div>
+</div>
+
+<p><small>This page talks to the contract directly from your wallet. There is no server. Your salt never leaves this browser unless you copy it.</small></p>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+<script>
+const RPC='https://data-seed-prebsc-1-s1.bnbchain.org:8545';
+const DEFAULT_LAUNCH='0xd6e0e1a70f21fe736dab048707c8770d6d7b6a00'; // v2 testnet run (already settled)
+const ABI=[
+ 'function VERSION() view returns (string)','function supply() view returns (uint256)','function price() view returns (uint256)',
+ 'function deposit() view returns (uint256)','function maxBid() view returns (uint256)','function commitEnd() view returns (uint64)',
+ 'function revealEnd() view returns (uint64)','function funded() view returns (bool)','function settled() view returns (bool)',
+ 'function totalDemand() view returns (uint256)','function commitCount() view returns (uint256)','function revealCount() view returns (uint256)',
+ 'function rulesHash() view returns (bytes32)',
+ 'function bids(address) view returns (bytes32 hash,uint256 amount,bool revealed,bool claimed)','function owed(address) view returns (uint256)',
+ 'function commitmentOf(address,uint256,bytes32) view returns (bytes32)','function allocationOf(uint256) view returns (uint256)',
+ 'function commit(bytes32) payable','function reveal(uint256,bytes32) payable','function settle()','function claim()','function claimTokens()',
+ 'error WrongPhase()','error NotCreator()','error AlreadyFunded()','error NotFunded()','error WrongPayment()','error AlreadyCommitted()','error NoCommit()',
+ 'error AlreadyRevealed()','error BadReveal()','error ZeroValue()','error NotSettled()','error AlreadySettled()','error NothingToClaim()',
+ 'error NothingToWithdraw()','error BadParams()','error BidTooLarge()','error TokenTransferFailed()','error EthTransferFailed()','error Reentrancy()'
+];
+const MAP={WrongPhase:'Not allowed in the current time window.',WrongPayment:'Wrong BNB amount sent.',AlreadyCommitted:'This wallet already committed.',NoCommit:'This wallet has no commitment.',AlreadyRevealed:'Already revealed.',BadReveal:'Amount or salt does not match your commitment.',BidTooLarge:'Above the per-wallet maximum.',ZeroValue:'Amount must be above zero.',NotSettled:'Not settled yet.',AlreadySettled:'Already settled.',NothingToClaim:'Nothing to claim for this wallet.',NotFunded:'The creator has not funded this launch yet.'};
+const $=id=>document.getElementById(id);
+let prov=null,signer=null,me=null,C=null,S=null;
+
+function say(m,bad){const e=$('msg');e.textContent=m;e.className=bad?'bad':'ok'}
+function friendly(e){
+  const n=e&&e.revert&&e.revert.name; if(n&&MAP[n])return MAP[n];
+  if(e&&e.code==='ACTION_REJECTED')return 'You rejected the request in your wallet.';
+  return String((e&&(e.shortMessage||e.message))||e).slice(0,200);
+}
+async function run(f){
+  const bs=document.querySelectorAll('button');bs.forEach(b=>b.disabled=true);
+  try{await f()}catch(e){say(friendly(e),1)}finally{bs.forEach(b=>b.disabled=false)}
+}
+function row(k,v){const d=document.createElement('div');d.className='r';const a=document.createElement('span');a.textContent=k;const b=document.createElement('b');b.textContent=v;d.append(a,b);return d}
+const key=()=>'sl:'+$('addr').value.trim().toLowerCase()+':'+(me||'').toLowerCase();
+function saved(){try{return JSON.parse(localStorage.getItem(key())||'null')}catch(e){return null}}
+function save(amount,salt){try{localStorage.setItem(key(),JSON.stringify({amount:String(amount),salt}))}catch(e){}}
+const fmt=ts=>new Date(Number(ts)*1000).toLocaleString();
+
+async function ensureChain(){
+  try{await window.ethereum.request({method:'wallet_switchEthereumChain',params:[{chainId:'0x61'}]})}
+  catch(e){
+    if(e&&(e.code===4902||(e.data&&e.data.originalError&&e.data.originalError.code===4902))){
+      await window.ethereum.request({method:'wallet_addEthereumChain',params:[{chainId:'0x61',chainName:'BNB Smart Chain Testnet',nativeCurrency:{name:'tBNB',symbol:'tBNB',decimals:18},rpcUrls:[RPC],blockExplorerUrls:['https://testnet.bscscan.com']}]});
+    } else throw e;
+  }
+}
+async function connect(){
+  if(!window.ethereum)return say('No wallet found. Open this page inside your wallet app browser (MetaMask, Trust Wallet, Binance Wallet).',1);
+  await window.ethereum.request({method:'eth_requestAccounts'});
+  await ensureChain();
+  prov=new ethers.BrowserProvider(window.ethereum);
+  signer=await prov.getSigner();me=await signer.getAddress();
+  $('conn').textContent=me.slice(0,6)+'…'+me.slice(-4);
+  await load();
+}
+
+async function load(){
+  const a=$('addr').value.trim();
+  if(!ethers.isAddress(a))return say('Enter a valid contract address.',1);
+  const rp=prov||new ethers.JsonRpcProvider(RPC,97);
+  C=new ethers.Contract(a,ABI,signer||rp);
+  let r;
+  try{
+    r=await Promise.all([C.VERSION(),C.supply(),C.price(),C.deposit(),C.maxBid(),C.commitEnd(),C.revealEnd(),C.funded(),C.settled(),C.totalDemand(),C.commitCount(),C.revealCount(),C.rulesHash(),rp.getBlock('latest')]);
+  }catch(e){return say(prov?'Could not read this contract. Is it a SealedLaunch v2 on BSC testnet?':'Could not read without a wallet. Press Connect wallet.',1)}
+  const [ver,sup,pr,dep,mb,ce,re,fu,se,td,cc,rc,rh,blk]=r;
+  const now=Number(blk.timestamp);
+  let phase;
+  if(!fu)phase='Not funded yet';else if(now<Number(ce))phase='Commit window open';else if(now<Number(re))phase='Reveal window open';else if(!se)phase='Ready to settle';else phase='Settled: claim open';
+  S={sup,pr,dep,mb,ce:Number(ce),re:Number(re),fu,se,td,now};
+  const box=$('rows');box.replaceChildren(
+    row('Phase',phase),row('Version',ver),row('Supply',sup+' tokens'),row('Price',ethers.formatEther(pr)+' tBNB per token'),
+    row('Deposit',ethers.formatEther(dep)+' tBNB'),row('Max per wallet',mb+' tokens'),row('Commit ends',fmt(ce)),row('Reveal ends',fmt(re)),
+    row('Commits / reveals',cc+' / '+rc),row('Total demand',td+' tokens'),row('Rules hash',rh));
+  $('info').hidden=false;
+  const open=now<Number(ce)&&fu,reveal=now>=Number(ce)&&now<Number(re),ready=now>=Number(re)&&!se;
+  $('secCommit').hidden=!(me&&open);$('secReveal').hidden=!(me&&reveal);$('bSettle').hidden=!ready;
+  $('mine').hidden=!(me||ready);
+  let b=null,ow=0n;
+  if(me){b=await C.bids(me);ow=await C.owed(me)}
+  $('bClaim').hidden=!(me&&se&&b&&b[2]&&!b[3]);$('bTokens').hidden=!(me&&ow>0n);
+  let st='Connect a wallet to bid.';
+  if(me){
+    if(b[0]===ethers.ZeroHash)st='No commitment from your wallet.';
+    else if(!b[2])st='Committed. Amount hidden until you reveal.';
+    else if(!b[3])st='Revealed '+b[1]+' tokens.'+(se?' Allocation: '+await C.allocationOf(b[1])+' tokens.':'');
+    else st='Claimed.'+(ow>0n?' Tokens pending: pull them below.':'');
+    const sv=saved();if(sv){$('ramt').value=sv.amount;$('rsalt').value=sv.salt}
+  }
+  $('status').textContent=st;
+  say('Loaded.');
+}
+
+async function doCommit(){
+  const n=Number($('amt').value);
+  if(!Number.isSafeInteger(n)||n<1)return say('Amount must be a whole number, at least 1.',1);
+  if(BigInt(n)>S.mb)return say('Above the per-wallet maximum of '+S.mb+' tokens.',1);
+  const salt=ethers.hexlify(ethers.randomBytes(32));
+  const h=await C.commitmentOf(me,BigInt(n),salt);
+  save(n,salt); // saved before sending so it can never be lost
+  say('Confirm the commit in your wallet…');
+  const tx=await C.commit(h,{value:S.dep});await tx.wait();
+  say('Committed. Your salt is saved in this browser; copy it as a backup.');await load();
+}
+async function doReveal(){
+  const n=Number($('ramt').value),salt=$('rsalt').value.trim();
+  if(!Number.isSafeInteger(n)||n<1)return say('Amount must be a whole number, at least 1.',1);
+  if(!ethers.isHexString(salt,32))return say('Salt must be 0x followed by 64 hex characters.',1);
+  say('Confirm the reveal in your wallet…');
+  const tx=await C.reveal(BigInt(n),salt,{value:BigInt(n)*S.pr});await tx.wait();
+  say('Revealed.');await load();
+}
+async function simple(fn,msg){say('Confirm in your wallet…');const tx=await C[fn]();await tx.wait();say(msg);await load()}
+
+$('conn').onclick=()=>run(connect);
+$('load').onclick=()=>run(load);
+$('bCommit').onclick=()=>run(doCommit);
+$('bReveal').onclick=()=>run(doReveal);
+$('bSettle').onclick=()=>run(()=>simple('settle','Settled.'));
+$('bClaim').onclick=()=>run(()=>simple('claim','Claimed.'));
+$('bTokens').onclick=()=>run(()=>simple('claimTokens','Tokens received.'));
+$('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('rsalt').value);say('Salt copied.')}catch(e){say('Could not copy. Select the salt and copy it by hand.',1)}};
+if(window.ethereum){window.ethereum.on&&window.ethereum.on('accountsChanged',()=>location.reload());window.ethereum.on&&window.ethereum.on('chainChanged',()=>location.reload())}
+$('addr').value=new URLSearchParams(location.search).get('launch')||DEFAULT_LAUNCH;
+run(load);
+</script>
+</body>
+</html>
