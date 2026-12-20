@@ -1,6 +1,6 @@
 # OpenFour adapter design (not implemented)
 
-**Status: partly built.** `src/SealedRail.sol` implements the sealed stage and is tested in CI against a mock launcher. The OpenFour side (the launcher adapter, the trade module and the preset validator) is still design only and not deployed. It is based on the public OpenFour Developer Guide (four-meme-community/openfour-docs). Parts we have not confirmed are listed under "Open questions".
+**Status: partly built.** `src/SealedRail.sol` (the sealed stage, tested against a mock launcher), `src/SealedPresetValidator.sol` and `src/SealedTradeModule.sol` are built and tested in CI. The real launcher adapter, the part that calls OpenFour Core, is still design only. Nothing is deployed or registered with OpenFour. It is based on the public OpenFour Developer Guide (four-meme-community/openfour-docs). Parts we have not confirmed are listed under "Open questions".
 
 ## 1. Goal
 
@@ -57,9 +57,9 @@ Instead, a separate contract (the **rail**) runs the sealed-bid stage, then crea
 
 ## 7. Open questions (to confirm before building)
 
-1. How `Core.createToken(createArgs, signature)` is authorized, and whether a contract (the rail) can call it on a developer-owned fork.
-2. Whether the quote asset is native BNB or wrapped BNB, and the exact `Core.buy` call.
-3. Whether protocol or trade fees are taken on the buy, in which case `raise` must cover them and the validator rule changes.
+1. How `Core.createToken(createArgs, signature)` is authorized, and whether a contract (the launcher) can call it on a developer-owned fork. `CreateTokenArgs` carries `requestId` and `validTimestamp`, which suggests a signed creation request.
+2. Whether the quote asset is native BNB or wrapped BNB, and whether `presaleQuote` (an immediate buy inside `createToken`, with the excess refunded to the creator) can replace a separate `Core.buy` call.
+3. The size of the protocol fee. The published types show that a buy costs the curve quote plus fees paid by the trader, so the BNB the rail sends must cover both. The curve price must then be set below the sealed price by the fee margin, anti-sniper must be off, and any leftover BNB must go to the creator. This needs the fee rates and the exact `Core` interface.
 4. Whether the FairLaunch curve and migrate modules can be reused without their own registration, or need a new key.
 5. Token decimals and rounding when `sold` is not a whole multiple of the raise.
 
