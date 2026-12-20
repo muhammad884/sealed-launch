@@ -1,0 +1,80 @@
+# OpenFour adapter design (not implemented)
+
+**Status: design only.** Nothing in this document is built or deployed yet. It is based on the public OpenFour Developer Guide (four-meme-community/openfour-docs). Parts we have not confirmed are listed under "Open questions".
+
+## 1. Goal
+
+Use Sealed-Launch as the **allocation stage** of an OpenFour launch: bidders commit and reveal sealed bids, and the result decides how the OpenFour sale is created and who receives the tokens.
+
+## 2. What OpenFour is (from the Developer Guide)
+
+OpenFour splits a launch into modules that `OpenFourCore` coordinates:
+
+| Slot | Role |
+|---|---|
+| Token | Initializes the token |
+| Vault | Holds the quote asset and sale accounting |
+| Curve | Pricing |
+| Trade | Trading policy and fees (view-only) |
+| Migrate | When and how the token graduates to a DEX |
+| Custom data | Optional per-token state |
+
+A Preset is a registered combination of these modules plus a validator that checks cross-module parameters. Registering modules and presets in the official Registry is done by OpenFour officials after review. Developers can test on a fork they own.
+
+## 3. Why a "rail" contract
+
+The Trade module is view-only, and per-user state belongs in the custom data module. Commit and reveal need to write state before any purchase happens, and Core only routes buy and sell calls. So sealed bidding cannot live inside the modules alone.
+
+Instead, a separate contract (the **rail**) runs the sealed-bid stage, then creates the token through Core and buys the sale with the money it collected. The PredictLaunch project documents the same pattern for its own mechanic: a rail creates the token on a preset, buys the whole sale with the raise, and a trade module allows only the rail to buy. We follow that pattern. Our mechanic (sealed bids with pro-rata allocation) is different.
+
+## 4. Proposed flow
+
+1. **Commit.** As in v2: hash of (version, chain, contract, wallet, amount, salt) plus a fixed deposit. No tokens exist yet.
+2. **Reveal.** The bidder opens the amount (up to `maxBid`) and pays `amount x price` in BNB.
+3. **Settle.** Anyone calls `settle()` after the reveal window. The rail computes `sold = min(totalDemand, saleSupply)` and `raise = sold x price`.
+4. **Finalize.** Anyone calls `finalize(createArgs)`. The rail creates the token through Core on the Sealed preset, with `saleAmount = sold` and `raiseAmount = raise`, then buys the whole sale with the raise. Because the sale size equals what was actually demanded, the sale can sell out even when the launch was undersubscribed, which lets the normal OpenFour migration run.
+5. **Claim.** Each revealer receives `floor(amount x sold / totalDemand)` tokens when oversubscribed (otherwise the full amount), plus a refund of `paid - cost + deposit`.
+
+## 5. Module mapping
+
+| Slot | Choice | New? |
+|---|---|---|
+| Token | Standard token module | Reuse |
+| Vault | Standard vault | Reuse |
+| Curve | Fixed-price curve (FairLaunch example) | Reuse |
+| Trade | **SealedTradeModule**: only the rail may buy, no sells (returns `allowed = false` with a custom error) | New |
+| Migrate | PancakeSwap V2 migration (FairLaunch example) | Reuse |
+| Custom data | None | n/a |
+| Validator | **SealedPresetValidator**: buyer = rail, `raiseAmount = saleAmount x price`, `saleAmount <= maxSupply`, sells disabled | New |
+
+## 6. Changes from SealedLaunch v2
+
+- `fund()` is removed. Tokens are created after the sealed stage.
+- `claim()` pays tokens held by the rail after `finalize`.
+- New `finalize()`; token metadata and the preset id are fixed at deployment, so anyone can finalize and the creator cannot stall.
+- New **escape hatch**: if `finalize` has not succeeded within a fixed time after the reveal window, every revealer can reclaim `paid + deposit` in full. Bidder money can never be trapped by a failing Core call.
+- `maxBid`, minimum windows and the pull-based token claim stay as in v2.
+
+## 7. Open questions (to confirm before building)
+
+1. How `Core.createToken(createArgs, signature)` is authorized, and whether a contract (the rail) can call it on a developer-owned fork.
+2. Whether the quote asset is native BNB or wrapped BNB, and the exact `Core.buy` call.
+3. Whether protocol or trade fees are taken on the buy, in which case `raise` must cover them and the validator rule changes.
+4. Whether the FairLaunch curve and migrate modules can be reused without their own registration, or need a new key.
+5. Token decimals and rounding when `sold` is not a whole multiple of the raise.
+
+## 8. Test plan
+
+1. **Unit tests with a mock Core** in Foundry, run in CI: allocation maths, finalize, escape hatch, reentrancy, conservation of BNB and tokens.
+2. **Fork test** on a developer-owned OpenFour fork (using the Developer Guide's `developer/startup` scripts): register the preset, run commit, reveal, settle, finalize, claim.
+3. **Submission** of the contracts and materials for OpenFour review. Official registration is theirs to grant.
+
+## 9. Limits
+
+- Unaudited. Testnet only.
+- Official registration and any production use depend on OpenFour review, not on us.
+- The sealed stage hides amounts only until reveal; wallet addresses and timing are public.
+
+## 10. Credits
+
+The rail pattern (a contract that creates the token through a preset and buys the sale with the raise) is the approach documented by the PredictLaunch project for its prediction-market launches. We did not copy its code. Our contribution is the sealed-bid allocation.
