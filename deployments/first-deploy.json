@@ -1,0 +1,13 @@
+{
+  "chainId": 97,
+  "deployer": "0xf70DCc08f853e1c17858142D9e9fcc4ddbDC4252",
+  "token": "0xcad184a3b6b3a19cf21b91eefac71d2006f3eb0e",
+  "launch": "0x9a970312e68e4867b6a1fb79147b85807dbce7ef",
+  "commitEnd": "1797712608",
+  "revealEnd": "1797713508",
+  "params": {
+    "supplyTokens": 1000,
+    "priceTBNBPerToken": "0.0001",
+    "depositTBNB": "0.001"
+  }
+}

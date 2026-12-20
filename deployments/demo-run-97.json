@@ -1,0 +1,38 @@
+{
+  "chainId": 97,
+  "launch": "0xac950ce10a280b11ac4a953c36f3ef1bf5c626c8",
+  "token": "0x139640c62827c20b288b1ea563a24c95e6cd3634",
+  "txs": {
+    "fund Bob": "0x128e0378694b6a4bf3aa6ca344b2cdccd599ec75b85a71f8c56a91358120e0af",
+    "fund Cara": "0xfa89836dfb6dafc85f58999450e8d1eac377a2429a54ab581419e81dcbcc989f",
+    "fund Dan": "0x4ff2285ec9717a3d30d184ec7b65d92959eae1c6750b7bac7241f9162fcecf72",
+    "fund Eli": "0xd10bb1544e3a1b33306b5750b5e848086460c011856316b10980323acf996364",
+    "commit Bob": "0x289669528d7fab6d9228898155136cb6bf526d95b45176965ef6651c04db71b6",
+    "commit Cara": "0xace11cd607cf6b482801d4196fd02f25b782ab6cd63e7ca342cc42e43c3ff45e",
+    "commit Dan": "0x993cdb1ca138c75d26334bfcb091e2f197df4857d217d28c7a75f7729a4a1af7",
+    "commit Eli": "0xc45f70329484a6f982e5310b77d91df440ae9b416f549d4cd72aa493afbdf28f",
+    "reveal Bob (600)": "0x1a89905893fca78d48e906c3c73c288fa81a5f71e990ba09b464e59dc0ac1bdc",
+    "reveal Cara (500)": "0xb0396ad2e3ca5abddf5fe325288cf15e5f761cf62fcde68aba89c10fec73d8ea",
+    "reveal Dan (400)": "0xceb6f5910fdf16be5d575cf843402631dd3adae9fe3585a139155333fe54a546",
+    "settle": "0x9994d4a4e79e34344804596b551e170d997bddd8f9174d86ea9bfd1ba710419f",
+    "claim Bob": "0xfacdee5c1a7c839e53f6e627707d6d0338669bb5a73776499d48234f7d060797",
+    "claim Cara": "0x8d7c0743dc116957581abb7cfc18cc6e028948897a7cd1989e79b5d884760458",
+    "claim Dan": "0xcfcfa7404333b7bc79ce43d2fd0906d7ca15d8b7a2ff5728ac07691f7fca7b90",
+    "creator withdraw proceeds + forfeited deposit": "0x28457ed143f07e441ee7e2a053e17bfc49d43a6ddaaa49a91c91f3b195879024"
+  },
+  "totalDemand": "1500",
+  "results": {
+    "Bob": {
+      "demand": "600",
+      "allocatedTokens": "400"
+    },
+    "Cara": {
+      "demand": "500",
+      "allocatedTokens": "333"
+    },
+    "Dan": {
+      "demand": "400",
+      "allocatedTokens": "266"
+    }
+  }
+}
