@@ -1,6 +1,6 @@
 # OpenFour adapter design (not implemented)
 
-**Status: partly built.** `src/SealedRail.sol` (the sealed stage, tested against a mock launcher), `src/SealedPresetValidator.sol` and `src/SealedTradeModule.sol` are built and tested in CI. The real launcher adapter, the part that calls OpenFour Core, is still design only. Nothing is deployed or registered with OpenFour. It is based on the public OpenFour Developer Guide (four-meme-community/openfour-docs). Parts we have not confirmed are listed under "Open questions".
+**Status: partly built.** `src/SealedRail.sol`, `src/SealedPresetValidator.sol`, `src/SealedTradeModule.sol` and `src/OpenFourLauncher.sol` are built and tested in CI. The launcher is tested only against a mock Core that follows the published `IOpenFourCore` signatures, so how the real Core behaves is not yet confirmed. Nothing is deployed or registered with OpenFour. It is based on the public OpenFour Developer Guide (four-meme-community/openfour-docs). Parts we have not confirmed are listed under "Open questions".
 
 ## 1. Goal
 
@@ -32,7 +32,7 @@ Instead, a separate contract (the **rail**) runs the sealed-bid stage, then crea
 1. **Commit.** As in v2: hash of (version, chain, contract, wallet, amount, salt) plus a fixed deposit. No tokens exist yet.
 2. **Reveal.** The bidder opens the amount (up to `maxBid`) and pays `amount x price` in BNB.
 3. **Settle.** Anyone calls `settle()` after the reveal window. The rail computes `sold = min(totalDemand, saleSupply)` and `raise = sold x price`.
-4. **Finalize.** Anyone calls `finalize()` within three days of the reveal window. The rail sends `raise` in BNB to a **launcher** adapter. The adapter holds the token metadata, creates the token through Core on the Sealed preset (`saleAmount = sold`, `raiseAmount = raise`), buys the whole sale and returns the tokens to the rail. Because the sale size equals what was actually demanded, the sale can sell out even when the launch was undersubscribed, which lets the normal OpenFour migration run.
+4. **Finalize.** Anyone calls `finalize(data)` within three days of the reveal window, optionally sending extra BNB for the creation fee. The rail passes `data` (the signed creation request) and the raise to the **launcher**. The launcher calls `Core.createToken`, then reads Core's own record of the new token and stops unless it matches the pinned rules: creator, preset, total supply, sale size, quote asset, anti-sniper off, token name and symbol, and a trade module that lets only the launcher buy. It then calls `Core.buyByBudget` with the raise, forwards the tokens to the rail and sends any leftover BNB to the creator. Because the sale size equals what was actually demanded, the sale can sell out even when the launch was undersubscribed, which lets the normal OpenFour migration run.
 5. **Claim.** When oversubscribed, a bidder receives `floor(amount x sold x 1e18 / totalDemand)` token base units and pays `ceil(amount x sold x price / totalDemand)`; otherwise the full amount at full price. The refund is `paid - cost + deposit`. Rounding favours the contract by a few wei, so it is never short (checked numerically over 200,000 random cases and by a fuzz test).
 
 ## 5. Module mapping
@@ -51,14 +51,14 @@ Instead, a separate contract (the **rail**) runs the sealed-bid stage, then crea
 
 - `fund()` is removed. Tokens are created after the sealed stage.
 - `claim()` pays tokens held by the rail after `finalize`.
-- New `finalize()` with no arguments: the token metadata lives in the launcher adapter, so anyone can finalize and the creator cannot stall.
+- New `finalize(bytes data)`: the signed creation request depends on the sealed result, so it can only exist after settlement and is supplied by the caller. The launcher validates the outcome instead of trusting the input. Anyone can finalize, so the creator cannot stall.
 - New **escape hatch**: if `finalize` has not succeeded within a fixed time after the reveal window, every revealer can reclaim `paid + deposit` in full. Bidder money can never be trapped by a failing Core call.
 - `maxBid`, minimum windows and the pull-based token claim stay as in v2.
 
 ## 7. Open questions (to confirm before building)
 
-1. How `Core.createToken(createArgs, signature)` is authorized, and whether a contract (the launcher) can call it on a developer-owned fork. `CreateTokenArgs` carries `requestId` and `validTimestamp`, which suggests a signed creation request.
-2. Whether the quote asset is native BNB or wrapped BNB, and whether `presaleQuote` (an immediate buy inside `createToken`, with the excess refunded to the creator) can replace a separate `Core.buy` call.
+1. How the creation signature is produced and checked (`CreateTokenArgs` carries `requestId` and `validTimestamp`). The request depends on the sealed result, so it can only be signed after settlement. Also whether a contract (the launcher) can be the creator on a developer-owned fork.
+2. Whether `buyByBudget` accepts native BNB when the quote asset is WBNB, or the launcher must wrap it first.
 3. The size of the protocol fee. The published types show that a buy costs the curve quote plus fees paid by the trader, so the BNB the rail sends must cover both. The curve price must then be set below the sealed price by the fee margin, anti-sniper must be off, and any leftover BNB must go to the creator. This needs the fee rates and the exact `Core` interface.
 4. Whether the FairLaunch curve and migrate modules can be reused without their own registration, or need a new key.
 5. Token decimals and rounding when `sold` is not a whole multiple of the raise.
