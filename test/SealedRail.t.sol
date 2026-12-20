@@ -23,7 +23,7 @@ contract MockLauncher is ILauncher {
     uint256 public bnbReceived;
     function setFail(bool f) external { fail = f; }
     function setShortBy(uint256 s) external { shortBy = s; }
-    function launch(uint256 saleAmount) external payable returns (address, uint256) {
+    function launch(uint256 saleAmount, bytes calldata) external payable returns (address, uint256) {
         require(!fail, "launch failed");
         bnbReceived += msg.value;
         uint256 amt = saleAmount * 1e18 - shortBy;
@@ -100,7 +100,7 @@ contract SealedRailTest is Test {
     function test_OversubscribedFlow() public {
         _toSettled(600, 500);
         assertEq(rail.sold(), 1000);
-        rail.finalize();
+        rail.finalize("");
         assertEq(launcher.bnbReceived(), 1000 * PRICE);
         assertEq(rail.tokensReceived(), 1000e18);
 
@@ -127,7 +127,7 @@ contract SealedRailTest is Test {
         vm.warp(rail.revealEnd());
         rail.settle();
         assertEq(rail.sold(), 300); // the sale is sized to the real demand
-        rail.finalize();
+        rail.finalize("");
         assertEq(launcher.bnbReceived(), 300 * PRICE);
         uint256 b = alice.balance;
         vm.prank(alice);
@@ -141,7 +141,7 @@ contract SealedRailTest is Test {
         _toSettled(600, 500);
         launcher.setFail(true);
         vm.expectRevert();
-        rail.finalize(); // the launcher reverts
+        rail.finalize(""); // the launcher reverts
 
         vm.expectRevert(SealedRail.WrongPhase.selector);
         vm.prank(alice);
@@ -149,7 +149,7 @@ contract SealedRailTest is Test {
 
         vm.warp(rail.revealEnd() + rail.FINALIZE_WINDOW());
         vm.expectRevert(SealedRail.FinalizeExpired.selector);
-        rail.finalize(); // too late to launch now
+        rail.finalize(""); // too late to launch now
 
         uint256 b = alice.balance;
         vm.prank(alice);
@@ -173,7 +173,7 @@ contract SealedRailTest is Test {
 
     function test_RefundBlockedAfterFinalize() public {
         _toSettled(600, 500);
-        rail.finalize();
+        rail.finalize("");
         vm.warp(rail.revealEnd() + rail.FINALIZE_WINDOW());
         vm.expectRevert(SealedRail.WrongPhase.selector);
         vm.prank(alice);
@@ -184,7 +184,7 @@ contract SealedRailTest is Test {
         _toSettled(600, 500);
         launcher.setShortBy(1);
         vm.expectRevert(SealedRail.LaunchMismatch.selector);
-        rail.finalize();
+        rail.finalize("");
         assertFalse(rail.finalized());
     }
 
@@ -197,9 +197,9 @@ contract SealedRailTest is Test {
 
     function test_FinalizeTwiceFails() public {
         _toSettled(600, 500);
-        rail.finalize();
+        rail.finalize("");
         vm.expectRevert(SealedRail.AlreadyFinalized.selector);
-        rail.finalize();
+        rail.finalize("");
     }
 
     function test_NothingToLaunchWithoutReveals() public {
@@ -207,7 +207,7 @@ contract SealedRailTest is Test {
         vm.warp(rail.revealEnd());
         rail.settle();
         vm.expectRevert(SealedRail.NothingToLaunch.selector);
-        rail.finalize();
+        rail.finalize("");
     }
 
     function test_BidAboveMaxReverts() public {
@@ -232,7 +232,7 @@ contract SealedRailTest is Test {
 
     function test_ClaimSurvivesBlockedToken() public {
         _toSettled(600, 500);
-        rail.finalize();
+        rail.finalize("");
         launcher.token().setBlocked(true);
         uint256 b = alice.balance;
         vm.prank(alice);
@@ -250,7 +250,7 @@ contract SealedRailTest is Test {
 
     function test_SweepDustAfterAllClaims() public {
         _toSettled(600, 500);
-        rail.finalize();
+        rail.finalize("");
         vm.prank(alice);
         rail.claim();
         vm.expectRevert(SealedRail.WrongPhase.selector);
@@ -272,7 +272,7 @@ contract SealedRailTest is Test {
         b = bound(b, 1, MAXBID);
         _toSettled(a, b);
         uint256 soldTokens = rail.sold();
-        rail.finalize();
+        rail.finalize("");
         assertEq(launcher.bnbReceived(), soldTokens * PRICE);
         vm.prank(alice);
         rail.claim();
