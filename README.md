@@ -121,17 +121,21 @@ Hidden during commit: the amount and the salt. Public: wallet, commitment hash, 
 
 A fair-looking launch mechanism can still front a bad token. Sealed bids do not judge the token, the team or the creator's own bids. Anyone building on this should add token checks, audits and disclosure.
 
-## OpenFour / Four.meme path (not integrated)
+## OpenFour / Four.meme path (design only, not integrated)
 
-OpenFour Hub lets builders create custom launch mechanisms. **We have not integrated with it.** We have not read the Hub's contract interface yet. Plan: read the interfaces in the four-meme-community repositories, then wrap Sealed-Launch as a pre-launch allocation stage whose result seeds a Four.meme launch, followed by a security review.
+OpenFour is Four.Meme's modular launch engine: a launch is split into token, vault, curve, trade and migrate modules coordinated by a Core contract. **We have read the Developer Guide and written a design, but nothing is built or deployed yet.** The Sealed-Launch contract in this repo does not call OpenFour today.
+
+Plan: a **rail** contract runs the sealed-bid stage, then creates the token through OpenFour Core on a Sealed preset and buys the sale with the money collected. Bidders then claim tokens pro-rata. New pieces: the rail, a trade module that lets only the rail buy, and a preset validator. The sale size is set from the real sealed demand. Full design, open questions and test plan: [docs/openfour-adapter.md](docs/openfour-adapter.md).
+
+Limits: official registration of modules and presets is done by OpenFour after review, so the realistic next step is a test on a developer-owned fork, then a submission.
 
 ## Next milestones
 
 1. Independent security review.
-2. Read OpenFour Hub interfaces and write an adapter design.
+2. Build the OpenFour adapter from [docs/openfour-adapter.md](docs/openfour-adapter.md) (rail, trade module, validator), test it with a mock Core in CI, then on a developer-owned OpenFour fork.
 3. Price floor, minimum bid and creator-bid disclosure.
 4. Let independent testers run the wallet app (so far only the builder has) and add WalletConnect.
 
 ## Prior work and credits
 
-Commit-reveal is a well-known technique. This code was written for this hackathon, with AI assistance (Claude). Tests and the testnet runs are our own. Libraries: viem (scripts) and Foundry/forge-std (tests).
+Commit-reveal is a well-known technique. This code was written for this hackathon, with AI assistance (Claude). Tests and the testnet runs are our own. Libraries: viem (scripts) and Foundry/forge-std (tests). The planned OpenFour integration pattern (a rail contract that creates the token through a preset and buys the sale with the raise) follows the approach documented by the PredictLaunch project; no code was copied.
