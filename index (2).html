@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Sealed-Launch (simulation)</title>
+<meta name="claude:search" content="Sealed-Launch is a browser simulation of a sealed-commitment token launch: bidders commit a hash, later reveal, and allocation is computed pro-rata by public rules. It has a threat model page and in-browser tests. Synthetic data only; similar to a commit-reveal auction.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f8f9;--card:#fff;--ink:#12303f;--mut:#5d7480;--navy:#134b63;--org:#f2a541;--line:#dde5e9;--ok:#1d8a4e;--bad:#c0392b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0c2230;--card:#12384b;--ink:#eaf2f6;--mut:#9fb6c2;--line:#24506a;--ok:#4cc77f;--bad:#ff7b6b}}
+:root[data-theme="dark"]{--bg:#0c2230;--card:#12384b;--ink:#eaf2f6;--mut:#9fb6c2;--line:#24506a;--ok:#4cc77f;--bad:#ff7b6b}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif;padding:0 14px 90px}
+h1{font-size:22px;margin:14px 0 2px}h1 span{color:var(--org)}h2{font-size:17px;margin:0 0 8px}
+.ban{background:var(--org);color:#3a2600;border-radius:12px;padding:8px 12px;font-size:12.5px;font-weight:600;margin:8px 0}
+.c{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin:10px 0}
+.hero{background:var(--navy);color:#fff;border:0}
+button{background:var(--org);color:#3a2600;border:0;border-radius:999px;padding:10px 16px;font-weight:700;font-size:14px;margin:4px 4px 4px 0}
+button.s{background:transparent;color:inherit;border:1px solid var(--line)}
+input,select,textarea{width:100%;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;margin:4px 0 8px}
+textarea{font:12px monospace;height:84px}
+code,.h{font:12px monospace;word-break:break-all;color:var(--mut)}
+.hero .h{color:#c8dbe4}
+.sc{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+.ok{color:var(--ok);font-weight:700}.bad{color:var(--bad);font-weight:700}
+.msg{border-left:4px solid var(--org);padding:6px 10px;margin:8px 0;background:var(--card);border-radius:8px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;overflow-x:auto;background:var(--navy);padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px))}
+nav button{background:transparent;color:#fff;border:1px solid #ffffff44;white-space:nowrap;margin:0}
+nav button.on{background:var(--org);color:#3a2600;border-color:var(--org)}
+ul{padding-left:18px;margin:6px 0}li{margin:5px 0}
+:root{--bg:#fff;--peach:#fdebd6}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0c2230;--peach:#1d4a60}}
+:root[data-theme="dark"]{--bg:#0c2230;--peach:#1d4a60}
+h1{font-size:31px;line-height:1.15;font-weight:800;margin:6px 0 14px}
+.c{border-radius:26px;border:0;box-shadow:0 8px 24px #134b6314}
+.hero{display:flex;gap:12px;align-items:center;justify-content:space-between;border-radius:28px;padding:20px}
+.ring{width:100px;height:100px;border-radius:50%;display:grid;place-items:center;flex:none}
+.ring i{width:76px;height:76px;border-radius:50%;background:var(--navy);display:grid;place-items:center;font:700 17px system-ui;font-style:normal;color:#fff}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0}
+.t{border-radius:24px;padding:16px;min-height:132px;background:var(--peach);color:var(--ink);font-weight:700}
+.t.w{background:var(--card);box-shadow:0 8px 24px #134b6314}
+.t.d{background:var(--navy);color:#fff}
+.t small{display:block;font-weight:500;color:var(--mut);margin-top:4px}.t.d small{color:#c8dbe4}
+.t .e{font-size:34px;display:block;margin-top:10px}
+nav{background:var(--card);border-radius:28px 28px 0 0;box-shadow:0 -6px 24px #134b6322;justify-content:space-around;align-items:center;overflow:visible}
+nav button,nav button.on{background:none;border:0;color:var(--mut);font-size:23px;padding:6px 12px;border-radius:14px;position:relative}
+nav button.on{color:var(--org)}
+nav button.on::after{content:"";position:absolute;bottom:-2px;left:50%;width:5px;height:5px;margin-left:-2px;border-radius:50%;background:var(--org)}
+nav button.p,nav button.p.on{background:var(--org);color:#fff;width:58px;height:58px;border-radius:50%;font-size:30px;margin-top:-28px;padding:0;box-shadow:0 6px 16px #f2a54188}
+nav button.p::after{display:none}
+details summary{font-weight:700;margin-bottom:6px}
+.hero .h{font:14px/1.4 system-ui}
+.h{font:13px/1.45 system-ui;word-break:normal;overflow-wrap:anywhere}
+body{max-width:720px;margin:0 auto;padding-bottom:130px}
+html{overflow-x:hidden}
+.c{padding:18px;margin:14px 0}
+.g{gap:14px}
+.t{min-height:120px;padding:18px}
+.hero{flex-wrap:wrap}
+.hero>div:first-child{flex:1 1 170px;min-width:0}
+.hero h2{line-height:1.25;margin:0 0 8px}
+.ring{width:88px;height:88px}.ring i{width:66px;height:66px;font-size:16px}
+button{min-height:44px}
+input,select,textarea{font-size:16px;min-height:44px}
+.h{overflow-wrap:anywhere}
+.bd{display:inline-block;background:var(--org);color:#3a2600;border-radius:999px;font:700 10px system-ui;padding:3px 8px;vertical-align:middle;letter-spacing:.5px}
+nav{padding-top:8px}
+nav button,nav button.on{min-width:48px;min-height:48px;padding:4px 8px}
+nav button.p,nav button.p.on{width:50px;height:50px;min-width:50px;min-height:50px;font-size:26px;margin-top:-18px}
+@media(max-width:360px){h1{font-size:26px}.g{gap:10px}.t{padding:14px}}
+</style></head><body>
+<div class="h" style="margin-top:16px;font-weight:700;letter-spacing:1px">SEALED-LAUNCH</div><h1>Let’s launch<br>more <span>fairly</span></h1>
+<div class="ban"><b>SIMULATION ONLY (this demo)</b> · It runs in your browser with synthetic demo data · No real tokens move and no blockchain is used here. A separate real run of the contract on BSC testnet is under More → Testnet proof.</div>
+<div id="m"></div><div id="v"></div>
+<nav id="n"></nav>
+<script>
+const enc=new TextEncoder(),hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''),
+unhex=h=>Uint8Array.from(h.match(/../g)||[],x=>parseInt(x,16)),
+sha=async u=>hex(await crypto.subtle.digest('SHA-256',u)),
+u64=n=>{const b=new Uint8Array(8);new DataView(b.buffer).setBigUint64(0,BigInt(n));return b},
+cat=(...a)=>{const o=new Uint8Array(a.reduce((s,x)=>s+x.length,0));let p=0;for(const x of a){o.set(x,p);p+=x.length}return o},
+rs=()=>hex(crypto.getRandomValues(new Uint8Array(32))),
+sh=s=>s.slice(0,8)+'…'+s.slice(-4),
+N=['You (simulated)','Bob (DEMO)','Cara (DEMO)','Dan (DEMO)','Eli (DEMO)'],nm=w=>(N[W.indexOf(w)]||'')+' '+sh(w),W=['a1','b2','c3','d4','e5'].map(x=>'0x'+x.repeat(20));
+const commitHash=(L,w,amt,salt)=>sha(cat(enc.encode(L.version.padEnd(16,' ')),u64(L.chainId),unhex(L.id),unhex(w.slice(2)),u64(amt),unhex(salt)));
+const rh=L=>sha(enc.encode(JSON.stringify([L.version,L.chainId,L.id,L.supply,L.price,L.deposit,L.maxBid])));
+async function newLaunch(p){const L={...p,chainId:97,version:'sealed-v2',id:hex(crypto.getRandomValues(new Uint8Array(16))),phase:0,commits:{},reveals:{},res:null};L.rulesHash=await rh(L);return L}
+function commit(L,w,h){if(L.phase!=0)throw Error('Commit window is closed');if(L.commits[w])throw Error('Already committed');L.commits[w]={h}}
+async function reveal(L,w,amt,salt){if(L.phase!=1)throw Error('Reveal window is not open');if(!L.commits[w])throw Error('No commitment for this wallet');if(L.reveals[w])throw Error('Double reveal');if(!Number.isSafeInteger(amt)||!(amt>0))throw Error('Amount must be a positive whole number');if(amt>L.maxBid)throw Error('Bid above the per-wallet maximum');if(await commitHash(L,w,amt,salt)!==L.commits[w].h)throw Error('Hash mismatch');L.reveals[w]={amt}}
+function calc(rv,S,P,D,cm){const ws=Object.keys(rv),tot=ws.reduce((s,w)=>s+rv[w].amt,0),r={};let sold=0;for(const w of ws){const a=rv[w].amt,al=tot<=S?a:Number(BigInt(a)*BigInt(S)/BigInt(tot));r[w]={amt:a,al,cost:al*P,refund:a*P-al*P+D};sold+=al}
+return{r,tot,sold,dust:S-sold,forf:Object.keys(cm).filter(w=>!rv[w]).length*D}}
+const advance=L=>{if(L.phase==0)L.phase=1};
+function settle(L){if(L.phase!=1)throw Error('Settle only after reveal window opens');L.res=calc(L.reveals,L.supply,L.price,L.deposit,L.commits);L.phase=2}
+const G={L:null,sec:{},msg:'',tab:0,last:null};
+const sel=id=>`<select id="${id}">${W.map((w,i)=>`<option value="${i}">${N[i]} ${sh(w)}</option>`).join('')}</select>`;
+const $=i=>document.getElementById(i),PH=['Commit open','Reveal open','Settled'];
+const T=['Launch','Commit','Reveal','Result','Verify','Tests','Threats'];
+function go(i){G.tab=i;draw();scrollTo(0,0)}
+function draw(){$('n').innerHTML=[['🏠',0],['👁',2],['＋',1,'p'],['📊',3],['⋯',7]].map(([ic,i,c])=>`<button class="${c||''} ${(i==G.tab||(i==7&&G.tab>3))?'on':''}" onclick="go(${i})" aria-label="${T[i]||'More'}">${ic}</button>`).join('');
+$('m').innerHTML=G.msg?`<div class="msg">${G.msg}</div>`:'';$('v').innerHTML=[vL2,vC,vR,vS,vV,vT,vH,vM,vP][G.tab]();G.msg=''}
+async function act(f){try{await f();}catch(e){G.msg='⚠ '+e.message}draw()}
+function vL(){const L=G.L;if(!L)return`<div class="c"><h2>No launch yet</h2><p>Create a simulated launch: 1000 tokens, price 1 unit each, deposit 10 units.</p><button onclick="act(mkL)">Create launch</button></div>`;
+return`<div class="c hero"><h2>Launch ${L.id.slice(0,8)}</h2><div>Phase: <b>${PH[L.phase]}</b></div><div>Supply ${L.supply} · price ${L.price} · deposit ${L.deposit} · chain ${L.chainId} (testnet label) · ${L.version}</div><div class="h">rules hash: ${L.rulesHash}</div></div>
+<div class="c"><h2>Controls (simulated clock)</h2><button onclick="act(seed)">1. Seed 4 simulated bidders</button><button onclick="act(()=>{advance(G.L);G.msg='Commit window closed. Reveal window open.'})">2. Open reveal window</button><button onclick="act(revBots)">3. Reveal simulated bidders</button><button onclick="act(()=>{settle(G.L);G.msg='Settled.';G.tab=3})">4. Settle</button><button class="s" onclick="act(mkL)">Reset</button>
+<p class="h">Eli commits but never reveals, to show the forfeited deposit. You can also commit and reveal as any wallet in the Commit and Reveal tabs.</p></div>
+<div class="c"><h2>Allocation rule</h2><p>If TotalDemand &gt; Supply: Allocation<sub>i</sub> = floor(Demand<sub>i</sub> × Supply ÷ TotalDemand). Otherwise everyone gets what they asked for. Refund<sub>i</sub> = Paid<sub>i</sub> − Allocation<sub>i</sub> × Price + Deposit. Rounding dust stays unsold with the creator.</p></div>`}
+async function mkL(){G.L=await newLaunch({supply:1000,price:1,deposit:10,maxBid:800});G.sec={};G.msg='New launch created.'}
+async function seed(){const L=G.L;for(const[i,a]of[[1,600],[2,500],[3,400],[4,300]]){const s=rs();commit(L,W[i],await commitHash(L,W[i],a,s));G.sec[W[i]]={amt:a,salt:s}}G.msg='DEMO DATA: 4 simulated bidders committed. Only hashes are visible.'}
+async function revBots(){const L=G.L;for(const i of[1,2,3]){const s=G.sec[W[i]];if(s)await reveal(L,W[i],s.amt,s.salt)}G.msg='DEMO DATA: Bob, Cara and Dan revealed. Eli did not.'}
+function vC(){const L=G.L;if(!L)return`<div class="c">Create a launch first.</div>`;
+return`<div class="c"><h2>Commit (amount stays hidden)</h2>Wallet${sel('cw')}Tokens you want<input id="ca" type="number" min="1" value="250"><button onclick="act(doCommit)">Generate salt and commit</button>
+<p class="h"><b>Hidden now:</b> amount and salt. <b>Public now:</b> wallet, commitment hash, timing. Wallet and IP addresses are never hidden.</p><p class="h">hash = SHA-256(version ‖ chainId ‖ launchId ‖ wallet ‖ amount ‖ 32-byte random salt), fixed-width fields.</p></div>${G.last||''}<div class="c sc"><h2>Public commitments</h2>${tbl(['Wallet','Hash'],Object.entries(L.commits).map(([w,c])=>[nm(w),sh(c.h)]))}</div>`}
+async function doCommit(){const L=G.L,w=W[$('cw').value],a=parseInt($('ca').value),s=rs();if(!(a>0))throw Error('Enter a positive amount');commit(L,w,await commitHash(L,w,a,s));G.sec[w]={amt:a,salt:s};const b=JSON.stringify({launch:L.id,wallet:w,amount:a,salt:s});
+G.last=`<div class="c"><h2>Back up your salt</h2><p class="bad">If you lose the salt you cannot reveal and you lose your deposit. This backup contains your amount: keep it private until reveal.</p><textarea readonly>${b}</textarea><a download="salt-backup.json" href="data:application/json;charset=utf-8,${encodeURIComponent(b)}"><button class="s">Download backup</button></a><div class="h">In the preview, downloads may be blocked: select and copy the text above instead.</div></div>`;G.msg='Committed. Hash is public, amount is not.'}
+function vR(){const L=G.L;if(!L)return`<div class="c">Create a launch first.</div>`;
+return`<div class="c"><h2>Reveal (${PH[L.phase]})</h2>Wallet${sel('rw')}Amount<input id="ra" type="number"><label>Salt</label><input id="rsalt"><button class="s" onclick="loadSec()">Load my backup</button><button onclick="act(doRev)">Reveal</button></div>
+<div class="c sc"><h2>Status</h2>${tbl(['Wallet','Hash','Revealed'],Object.entries(L.commits).map(([w,c])=>[nm(w),sh(c.h),L.reveals[w]?L.reveals[w].amt:'—']))}</div>`}
+function loadSec(){const s=G.sec[W[$('rw').value]];if(s){$('ra').value=s.amt;$('rsalt').value=s.salt}else G.msg='No backup for this wallet in this session.',draw()}
+async function doRev(){await reveal(G.L,W[$('rw').value],parseInt($('ra').value),$('rsalt').value.trim());G.msg='Reveal accepted.'}
+function tbl(h,r){return`<table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${r.map(x=>`<tr>${x.map(y=>`<td>${y}</td>`).join('')}</tr>`).join('')||'<tr><td>none</td></tr>'}</table>`}
+function vS(){const L=G.L;if(!L||!L.res)return`<div class="c">Settle the launch to see results.</div>`;const R=L.res;
+return`<div class="c sc"><h2>Result <span class="bd">DEMO DATA</span></h2>${tbl(['Wallet','Demand','Allocated','Cost','Refund'],Object.entries(R.r).map(([w,x])=>[N[W.indexOf(w)]||sh(w),x.amt,x.al,x.cost,x.refund]))}</div><div class="c">Total demand ${R.tot} · sold ${R.sold} of ${L.supply} · unsold dust ${R.dust} · forfeited deposits ${R.forf}</div>`}
+function vV(){const L=G.L;return`<div class="c"><h2>Verify from public data</h2><p>Anyone can recompute the rules hash and the allocation from the public reveals. On a real chain the contract itself checks each reveal against its commitment; salts are never published.</p><button onclick="act(verify)">Recompute and compare</button><div id="vr"></div><p class="h">Limit: in a browser simulation this detects changed rules but does not prove immutable onchain execution.</p></div>`}
+async function verify(){const L=G.L;if(!L||!L.res)throw Error('Settle first');let o=[];o.push(['Rules hash matches',await rh(L)===L.rulesHash]);let all=true;
+let chk=0;for(const w in L.reveals){if(!L.commits[w])all=false;const s=G.sec[w];if(s){chk++;if(await commitHash(L,w,L.reveals[w].amt,s.salt)!==L.commits[w].h)all=false}}o.push([`Every reveal has a commitment (${chk} of ${Object.keys(L.reveals).length} re-hashed with this session’s salts)`,all]);
+o.push(['Allocation recomputes',JSON.stringify(calc(L.reveals,L.supply,L.price,L.deposit,L.commits))===JSON.stringify(L.res)]);
+G.msg=o.map(x=>`${x[1]?'<span class=ok>✓</span>':'<span class=bad>✗</span>'} ${x[0]}`).join('<br>')}
+async function runT(){const out=[],t=async(n,f)=>{try{await f();out.push([n,1])}catch(e){out.push([n,0,e.message])}},ok=(c,m)=>{if(!c)throw Error(m||'assert failed')},
+no=async f=>{try{await f()}catch(e){return}throw Error('should have failed')},mk=()=>newLaunch({supply:1000,price:1,deposit:10,maxBid:800}),
+c=async(L,w,a)=>{const s=rs();commit(L,w,await commitHash(L,w,a,s));return s},A=W[0],B=W[1];
+await t('Wrong wallet reveal',async()=>{const L=await mk(),s=await c(L,A,100);advance(L);await no(()=>reveal(L,B,100,s))});
+await t('Copied commitment fails',async()=>{const L=await mk(),s=await c(L,A,100);commit(L,B,L.commits[A].h);advance(L);await no(()=>reveal(L,B,100,s))});
+await t('Wrong launch ID',async()=>{const L1=await mk(),L2=await mk(),s=rs();commit(L2,A,await commitHash(L1,A,100,s));advance(L2);await no(()=>reveal(L2,A,100,s))});
+await t('Reveal before window',async()=>{const L=await mk(),s=await c(L,A,100);await no(()=>reveal(L,A,100,s))});
+await t('Reveal after deadline',async()=>{const L=await mk(),s=await c(L,A,100);advance(L);settle(L);await no(()=>reveal(L,A,100,s))});
+await t('Double reveal',async()=>{const L=await mk(),s=await c(L,A,100);advance(L);await reveal(L,A,100,s);await no(()=>reveal(L,A,100,s))});
+await t('Wrong salt',async()=>{const L=await mk();await c(L,A,100);advance(L);await no(()=>reveal(L,A,100,rs()))});
+await t('Wrong amount',async()=>{const L=await mk(),s=await c(L,A,100);advance(L);await no(()=>reveal(L,A,101,s))});
+await t('Oversubscribed: sum ≤ supply, refund correct',async()=>{const L=await mk(),ss={};for(const[i,a]of[[0,600],[1,500],[2,400]])ss[i]=[await c(L,W[i],a),a];advance(L);for(const i in ss)await reveal(L,W[i],ss[i][1],ss[i][0]);settle(L);const R=L.res;ok(R.sold<=1000,'oversold');ok(R.r[W[0]].al==400&&R.r[W[0]].refund==210,'refund A');ok(R.dust==1,'dust');for(const w in R.r)ok(R.r[w].cost+R.r[w].refund==R.r[w].amt*L.price+L.deposit,'paid ≠ cost+refund')});
+await t('Undersubscribed: all fully filled',async()=>{const L=await mk(),a=await c(L,A,300),b=await c(L,B,200);advance(L);await reveal(L,A,300,a);await reveal(L,B,200,b);settle(L);ok(L.res.r[A].al==300&&L.res.r[B].al==200&&L.res.dust==500)});
+await t('Splitting wallets does not raise allocation (±1)',async()=>{const x=await mk(),y=await mk(),r=async(L,l)=>{const q=[];for(const[w,a]of l)q.push([w,a,await c(L,w,a)]);advance(L);for(const[w,a,s]of q)await reveal(L,w,a,s);settle(L);return L.res.r};const r1=await r(x,[[A,600],[W[4],700]]),r2=await r(y,[[A,300],[B,300],[W[4],700]]);ok(Math.abs(r1[A].al-(r2[A].al+r2[B].al))<=1)});
+await t('Bid above per-wallet max rejected',async()=>{const L=await mk(),s=await c(L,A,801);advance(L);await no(()=>reveal(L,A,801,s))});
+await t('Zero or fractional amount rejected',async()=>{const L=await mk(),s=await c(L,A,100);advance(L);await no(()=>reveal(L,A,0,s));await no(()=>reveal(L,A,1.5,s))});
+await t('Double commit rejected',async()=>{const L=await mk();await c(L,A,100);await no(()=>c(L,A,100))});
+await t('Commit after reveal opens rejected',async()=>{const L=await mk();advance(L);await no(()=>c(L,A,100))});
+await t('Non-revealer forfeits deposit',async()=>{const L=await mk(),a=await c(L,A,100);await c(L,B,100);advance(L);await reveal(L,A,100,a);settle(L);ok(L.res.forf==10)});
+const p=out.filter(x=>x[1]).length;G.msg=`${p} of ${out.length} tests passed`;return out}
+function vT(){return`<div class="c"><h2>In-browser tests</h2><button onclick="act(async()=>{G.tr=await runT()})">Run tests</button>${(G.tr||[]).map(x=>`<div>${x[1]?'<span class=ok>PASS</span>':'<span class=bad>FAIL</span>'} ${x[0]} ${x[2]?'<span class=h>'+x[2]+'</span>':''}</div>`).join('')}<p class="h">These run the same engine as the app, on your device.</p></div>`}
+function vH(){return`<div class="c"><h2>What is visible, and when</h2>${tbl(['Stage','Hidden','Public'],[['Commit','Amount, salt','Wallet, commitment hash, timing, fixed deposit'],['After reveal','Salt only','Each amount, total demand, allocations, refunds'],['Always','Nothing','Wallet addresses; IP and network metadata are not hidden']])}<p class="h">Commit-reveal limits: it hides amounts only until reveal, cannot stop bidders from skipping reveal, and does not protect identity or network metadata.</p></div><div class="c"><h2>Threat model</h2><ul>
+<li><b>Front-running.</b> Commit-reveal hides amounts before reveal. It does not stop every kind of front-running: addresses and timing are public, and a bidder who sees others’ reveals can decline to reveal their own.</li>
+<li><b>Commitment.</b> SHA-256 over fixed-width fields: version, chain ID, launch ID, wallet, amount, 32-byte random salt. This blocks copying a commitment to another wallet, launch or chain. An onchain version would use keccak256.</li>
+<li><b>Sybil.</b> Pro-rata allocation depends on total money, so splitting funds over wallets does not raise allocation (±1 token rounding). This is not full Sybil protection: there is no identity layer.</li>
+<li><b>Rules integrity.</b> The rules hash reveals changed rules. In a browser simulation it does not prove immutable onchain execution.</li>
+<li><b>Salt.</b> Generated by a secure random generator; a backup is offered. Losing it means losing the deposit. The backup holds your amount: keep it private until reveal.</li>
+<li><b>Full payment at reveal.</b> You escrow amount × price when revealing, so nobody can inflate demand for free. The deposit penalises non-revealers but cannot fully stop a bidder from skipping reveal.</li>
+<li><b>Fixed price, integer math.</b> Allocations round down; dust stays unsold with the creator.</li></ul>
+<h2>Not hidden</h2><p>Wallet addresses, timing, network metadata (IP), and every amount after reveal.</p>
+<h2>Known limits</h2><p>This is a labelled simulation with synthetic data: no chain, no tokens, no audit. It does not judge whether a token is trustworthy. A path to OpenFour Hub is future work and is not integrated.</p></div>`}
+function nxt(){const L=G.L;if(!L)return act(mkL);
+if(L.phase==0)return act(async()=>{if(!Object.keys(L.commits).length)await seed();else{advance(L);G.msg='Reveal window is open.'}});
+if(L.phase==1)return act(async()=>{if(!Object.keys(L.reveals).length)await revBots();else{settle(L);G.msg='Settled.';G.tab=3}});
+go(3)}
+function vL2(){const L=G.L,p=L?L.phase:-1,nc=L?Object.keys(L.commits).length:0,nr=L?Object.keys(L.reveals).length:0,ck=[!!L,nc>0,p>=1,nr>0,p==2],dn=ck.filter(Boolean).length,pc=dn*20,
+ti=['No launch yet','Commit window is open','Reveal window is open','Launch is settled'][p+1],
+su=['Create a simulated launch to begin.','Amounts are hidden. Only hashes are public.','Bidders open their amounts and pay in full.','Allocation follows public rules.'][p+1],
+bt=!L?'Create launch':p==0?(Object.keys(L.commits).length?'Open reveal':'Load demo bidders'):p==1?(Object.keys(L.reveals).length?'Settle':'Reveal bidders'):'View result';
+let h=`<div class="c hero"><div><h2>${ti}</h2><div class="h" style="margin-bottom:10px">${su}</div><button onclick="nxt()">${bt}</button></div><div style="text-align:center"><div class="ring" style="background:conic-gradient(var(--org) ${pc*3.6}deg,#ffffff33 0)"><i>${pc}%</i></div><div class="h" style="margin-top:6px">${dn}/5 steps</div></div></div>`;
+h+=`<div class="h" style="margin:-2px 4px 8px">Progress = completed lifecycle steps out of 5: ${['Launch created','Bids committed','Reveal opened','Bids revealed','Settled'].map((s,k)=>(ck[k]?'✓ ':'○ ')+s).join(' · ')}</div>`;if(L)h+=`<h2 style="margin-top:18px">Launch steps <span class="bd">DEMO DATA</span></h2><div class="g"><div class="t w" onclick="go(1)">1. Commit<small>${nc} hidden bids</small><span class="e">🔒</span></div><div class="t" onclick="go(2)">2. Reveal<small>${nr} of ${nc} opened</small><span class="e">👁</span></div><div class="t" onclick="go(3)">3. Settle<small>${L.res?'Done':'Pro-rata split'}</small><span class="e">⚖️</span></div><div class="t d" onclick="go(7)">Verify, tests and threats<small>+3 checks</small></div></div>
+<div class="c"><div>Supply ${L.supply} · price ${L.price} · deposit ${L.deposit} · ${L.version}</div><div class="h">rules hash: ${L.rulesHash}</div></div>
+<div class="c"><details><summary>Manual controls</summary><button onclick="act(seed)">Load demo bidders</button><button class="s" onclick="act(()=>{advance(G.L);G.msg='Reveal window is open.'})">Open reveal</button><button class="s" onclick="act(revBots)">Reveal bidders</button><button class="s" onclick="act(()=>{settle(G.L);G.tab=3})">Settle</button><button class="s" onclick="act(mkL)">Reset</button><p class="h">All bidders here are DEMO DATA, not real users. Eli (DEMO) commits but never reveals, to show the forfeited deposit.</p></details></div>`;
+return h}
+function vM(){return`<h2>More</h2><div class="g"><div class="t d" onclick="go(8)" style="grid-column:1/-1">Testnet proof<small>A real run of the contract on BSC testnet</small></div><div class="t w" onclick="go(4)">Verify<small>Recompute from public data</small><span class="e">✅</span></div><div class="t" onclick="go(5)">Tests<small>Run in your browser</small><span class="e">🧪</span></div><div class="t" onclick="go(6)">Threats<small>What is and is not hidden</small><span class="e">🛡</span></div></div>`}
+function vP(){const A='0xac950ce10a280b11ac4a953c36f3ef1bf5c626c8',K='0x139640c62827c20b288b1ea563a24c95e6cd3634',a=(u,t)=>`<a href="${u}" target="_blank" rel="noopener" style="color:var(--org);font-weight:700">${t}</a>`;
+return`<div class="c hero"><div><h2>Testnet proof <span class="bd">REAL ONCHAIN RUN</span></h2><div class="h">The rest of this app is a browser simulation. This page links to a real run of the same logic as a Solidity contract on BNB Smart Chain testnet (chain ID 97). Testnet only, no real value.</div></div></div>
+<div class="c"><h2>Contracts</h2><p>SealedLaunch: ${a('https://testnet.bscscan.com/address/'+A,'view on BscScan')}</p><p class="h">${A}</p><p>Test token: ${a('https://testnet.bscscan.com/address/'+K,'view on BscScan')}</p><p class="h">${K}<br>Open-mint token for testing only.</p></div>
+<div class="c sc"><h2>What the run did</h2>${tbl(['Step','Transactions'],[['Fund (creator escrows supply)',1],['Commit (hash + fixed deposit)',4],['Reveal',3],['Settle',1],['Claim',3],['Creator withdraw',1]])}<p class="h">13 transactions in total, as listed on the contract’s BscScan page. The contract held 0 BNB afterwards: every deposit and payment was paid out.</p></div>
+<div class="c sc"><h2>Result (supply 1000, total demand 1500)</h2>${tbl(['Bidder','Demand','Allocated'],[['Bob','600',400],['Cara','500',333],['Dan','400',266],['Eli','committed, never revealed','0 (deposit forfeited)']])}<p class="h">The same numbers as this app’s simulation and its tests.</p></div>
+<div class="c"><h2>Honest limits</h2><ul><li>The four bidders are demo wallets created by one script and controlled by one person. This shows the mechanism works, not that independent users used it.</li><li>The contract is unaudited and for testnet only.</li><li>Amounts become public at reveal, by design.</li><li>27 Foundry tests passed in the builder’s environment. This page does not run them.</li></ul></div>`}
+draw();
+</script></body></html>
