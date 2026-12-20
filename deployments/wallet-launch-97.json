@@ -1,0 +1,17 @@
+{
+  "chainId": 97,
+  "version": "sealed-v2",
+  "deployer": "0xf70DCc08f853e1c17858142D9e9fcc4ddbDC4252",
+  "token": "0xaad31d9d7544eef1e0b4ceb728b543d6f3554e7e",
+  "launch": "0xdd42c3efb8586bd8275041e81d6ab6743a5eefcd",
+  "commitEnd": "1797781531",
+  "revealEnd": "1797783631",
+  "params": {
+    "supplyTokens": 1000,
+    "priceTBNBPerToken": "0.0001",
+    "depositTBNB": "0.001",
+    "maxBidTokens": 800,
+    "commitSeconds": "2400",
+    "revealSeconds": "2100"
+  }
+}
