@@ -19,11 +19,16 @@ contract SealedLaunchTest is Test {
     uint256 constant S = 1000; uint256 constant P = 0.001 ether; uint256 constant D = 0.01 ether;
     uint64 CE; uint64 RE; bytes32 constant SALT = keccak256("salt");
 
+    /// v2 constructor takes one Params struct: (token, supply, price, deposit, maxBid, commitEnd, revealEnd)
+    function _p(uint256 supply_, uint256 maxBid_, uint64 ce, uint64 re) internal view returns (SealedLaunch.Params memory) {
+        return SealedLaunch.Params(IERC20(address(t)), supply_, P, D, maxBid_, ce, re);
+    }
+
     function setUp() public {
         t = new MockERC20(); CE = uint64(block.timestamp + 1 hours); RE = CE + 1 hours;
         vm.startPrank(creator);
         t.mint(creator, S * 1e18);
-        L = new SealedLaunch(IERC20(address(t)), S, P, D, CE, RE);
+        L = new SealedLaunch(_p(S, S, CE, RE));
         t.approve(address(L), S * 1e18); L.fund();
         vm.stopPrank();
         vm.deal(a, 100 ether); vm.deal(b, 100 ether); vm.deal(c, 100 ether);
@@ -39,16 +44,21 @@ contract SealedLaunchTest is Test {
 
     function test_deployState() public view { assertTrue(L.funded()); assertEq(L.supply(), S); assertEq(t.balanceOf(address(L)), S * 1e18); assertTrue(L.rulesHash() != 0); }
     function test_constructorRejectsBadParams() public {
-        vm.expectRevert(SealedLaunch.BadParams.selector); new SealedLaunch(IERC20(address(t)), 0, P, D, CE, RE);
-        vm.expectRevert(SealedLaunch.BadParams.selector); new SealedLaunch(IERC20(address(t)), S, P, D, uint64(block.timestamp), RE);
-        vm.expectRevert(SealedLaunch.BadParams.selector); new SealedLaunch(IERC20(address(t)), S, P, D, CE, CE);
+        vm.expectRevert(SealedLaunch.BadParams.selector); new SealedLaunch(_p(0, S, CE, RE));                              // zero supply
+        vm.expectRevert(SealedLaunch.BadParams.selector); new SealedLaunch(_p(S, 0, CE, RE));                              // zero maxBid
+        vm.expectRevert(SealedLaunch.BadParams.selector); new SealedLaunch(_p(S, S + 1, CE, RE));                          // maxBid above supply
+        vm.expectRevert(SealedLaunch.BadParams.selector); new SealedLaunch(_p(S, S, uint64(block.timestamp), RE));         // commit window already over
+        vm.expectRevert(SealedLaunch.BadParams.selector); new SealedLaunch(_p(S, S, uint64(block.timestamp + 10 minutes), RE)); // commit window too short
+        vm.expectRevert(SealedLaunch.BadParams.selector); new SealedLaunch(_p(S, S, CE, CE));                              // no reveal window
+        vm.expectRevert(SealedLaunch.BadParams.selector); new SealedLaunch(_p(S, S, CE, CE + 10 minutes));                 // reveal window too short
     }
     function test_onlyCreatorFunds_andOnce() public {
         vm.prank(a); vm.expectRevert(SealedLaunch.NotCreator.selector); L.fund();
         vm.prank(creator); vm.expectRevert(SealedLaunch.AlreadyFunded.selector); L.fund();
     }
     function test_commitBeforeFundedFails() public {
-        vm.prank(creator); SealedLaunch L2 = new SealedLaunch(IERC20(address(t)), S, P, D, CE, RE);
+        SealedLaunch.Params memory p = _p(S, S, CE, RE);
+        vm.prank(creator); SealedLaunch L2 = new SealedLaunch(p);
         vm.prank(a); vm.expectRevert(SealedLaunch.NotFunded.selector); L2.commit{value: D}(bytes32(uint256(1)));
     }
     function test_commitWrongDepositFails() public { vm.prank(a); vm.expectRevert(SealedLaunch.WrongPayment.selector); L.commit{value: D - 1}(bytes32(uint256(1))); }
@@ -83,7 +93,7 @@ contract SealedLaunchTest is Test {
         assertEq(t.balanceOf(a), 400e18); assertEq(a.balance - ba, 200 * P + D);
         vm.prank(b); L.claim(); assertEq(t.balanceOf(b), 333e18);
         vm.prank(c); L.claim(); assertEq(t.balanceOf(c), 266e18);
-        assertEq(t.balanceOf(address(L)), 1e18); // 1 token of rounding dust stays locked
+        assertEq(t.balanceOf(address(L)), 1e18); // 1 token of rounding dust (creator recovers it with sweepDust)
         assertLe(t.balanceOf(a) + t.balanceOf(b) + t.balanceOf(c), S * 1e18);
     }
     function test_doubleClaimFails() public { _three(); vm.prank(a); L.claim(); vm.prank(a); vm.expectRevert(SealedLaunch.NothingToClaim.selector); L.claim(); }
@@ -120,13 +130,13 @@ contract SealedLaunchTest is Test {
         assertEq(t.balanceOf(address(x)), 100e18);
     }
     function testFuzz_conservation(uint256 x, uint256 y, uint256 z) public {
-        x = bound(x, 1, 5000); y = bound(y, 1, 5000); z = bound(z, 1, 5000);
+        x = bound(x, 1, S); y = bound(y, 1, S); z = bound(z, 1, S); // maxBid == S in this setup
         _commit(a, x, SALT); _commit(b, y, SALT); _commit(c, z, SALT);
         _toReveal(); _reveal(a, x, SALT); _reveal(b, y, SALT); _reveal(c, z, SALT); _toSettle();
         vm.prank(a); L.claim(); vm.prank(b); L.claim(); vm.prank(c); L.claim();
         uint256 got = t.balanceOf(a) + t.balanceOf(b) + t.balanceOf(c);
         assertLe(got, S * 1e18);
-        if (x + y + z <= S) { vm.prank(creator); L.withdrawUnsold(); }
+        if (x + y + z < S) { vm.prank(creator); L.withdrawUnsold(); }
         vm.prank(creator); L.withdrawCreator();
         assertEq(t.balanceOf(a) + t.balanceOf(b) + t.balanceOf(c) + t.balanceOf(creator) + t.balanceOf(address(L)), S * 1e18);
         assertEq(address(L).balance, 0);
