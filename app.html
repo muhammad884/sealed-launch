@@ -52,6 +52,12 @@ small{color:var(--mut)}
     <p><small>A random salt is created and saved in this browser before you send. Copy it as a backup. If you lose it, you cannot reveal and the deposit is forfeited.</small></p>
   </div>
 
+  <div id="secSalt" hidden>
+    <label for="csalt">Your saved salt (back it up)</label>
+    <input id="csalt" readonly>
+    <button class="btn alt" id="bCopy2">Copy salt</button>
+  </div>
+
   <div id="secReveal" hidden>
     <label for="ramt">Amount (whole tokens)</label>
     <input id="ramt" inputmode="numeric">
@@ -135,6 +141,7 @@ async function load(){
     r=await Promise.all([C.VERSION(),C.supply(),C.price(),C.deposit(),C.maxBid(),C.commitEnd(),C.revealEnd(),C.funded(),C.settled(),C.totalDemand(),C.commitCount(),C.revealCount(),C.rulesHash(),rp.getBlock('latest')]);
   }catch(e){return say(prov?'Could not read this contract. Is it a SealedLaunch v2 on BSC testnet?':'Could not read without a wallet. Press Connect wallet.',1)}
   const [ver,sup,pr,dep,mb,ce,re,fu,se,td,cc,rc,rh,blk]=r;
+  try{localStorage.setItem('sl:last',a)}catch(e){}
   const now=Number(blk.timestamp);
   let phase;
   if(!fu)phase='Not funded yet';else if(now<Number(ce))phase='Commit window open';else if(now<Number(re))phase='Reveal window open';else if(!se)phase='Ready to settle';else phase='Settled: claim open';
@@ -157,6 +164,7 @@ async function load(){
     else if(!b[3])st='Revealed '+b[1]+' tokens.'+(se?' Allocation: '+await C.allocationOf(b[1])+' tokens.':'');
     else st='Claimed.'+(ow>0n?' Tokens pending: pull them below.':'');
     const sv=saved();if(sv){$('ramt').value=sv.amount;$('rsalt').value=sv.salt}
+    $('csalt').value=sv?sv.salt:'';$('secSalt').hidden=!(sv&&b[0]!==ethers.ZeroHash&&!b[3]);
   }
   $('status').textContent=st;
   say('Loaded.');
@@ -191,8 +199,10 @@ $('bSettle').onclick=()=>run(()=>simple('settle','Settled.'));
 $('bClaim').onclick=()=>run(()=>simple('claim','Claimed.'));
 $('bTokens').onclick=()=>run(()=>simple('claimTokens','Tokens received.'));
 $('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('rsalt').value);say('Salt copied.')}catch(e){say('Could not copy. Select the salt and copy it by hand.',1)}};
+$('bCopy2').onclick=async()=>{try{await navigator.clipboard.writeText($('csalt').value);say('Salt copied.')}catch(e){say('Could not copy. Select the salt and copy it by hand.',1)}};
 if(window.ethereum){window.ethereum.on&&window.ethereum.on('accountsChanged',()=>location.reload());window.ethereum.on&&window.ethereum.on('chainChanged',()=>location.reload())}
-$('addr').value=new URLSearchParams(location.search).get('launch')||DEFAULT_LAUNCH;
+let last=null;try{last=localStorage.getItem('sl:last')}catch(e){}
+$('addr').value=new URLSearchParams(location.search).get('launch')||last||DEFAULT_LAUNCH;
 run(load);
 </script>
 </body>
