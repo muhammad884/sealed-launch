@@ -1,6 +1,6 @@
 # OpenFour adapter design (not implemented)
 
-**Status: design only.** Nothing in this document is built or deployed yet. It is based on the public OpenFour Developer Guide (four-meme-community/openfour-docs). Parts we have not confirmed are listed under "Open questions".
+**Status: partly built.** `src/SealedRail.sol` implements the sealed stage and is tested in CI against a mock launcher. The OpenFour side (the launcher adapter, the trade module and the preset validator) is still design only and not deployed. It is based on the public OpenFour Developer Guide (four-meme-community/openfour-docs). Parts we have not confirmed are listed under "Open questions".
 
 ## 1. Goal
 
@@ -32,8 +32,8 @@ Instead, a separate contract (the **rail**) runs the sealed-bid stage, then crea
 1. **Commit.** As in v2: hash of (version, chain, contract, wallet, amount, salt) plus a fixed deposit. No tokens exist yet.
 2. **Reveal.** The bidder opens the amount (up to `maxBid`) and pays `amount x price` in BNB.
 3. **Settle.** Anyone calls `settle()` after the reveal window. The rail computes `sold = min(totalDemand, saleSupply)` and `raise = sold x price`.
-4. **Finalize.** Anyone calls `finalize(createArgs)`. The rail creates the token through Core on the Sealed preset, with `saleAmount = sold` and `raiseAmount = raise`, then buys the whole sale with the raise. Because the sale size equals what was actually demanded, the sale can sell out even when the launch was undersubscribed, which lets the normal OpenFour migration run.
-5. **Claim.** Each revealer receives `floor(amount x sold / totalDemand)` tokens when oversubscribed (otherwise the full amount), plus a refund of `paid - cost + deposit`.
+4. **Finalize.** Anyone calls `finalize()` within three days of the reveal window. The rail sends `raise` in BNB to a **launcher** adapter. The adapter holds the token metadata, creates the token through Core on the Sealed preset (`saleAmount = sold`, `raiseAmount = raise`), buys the whole sale and returns the tokens to the rail. Because the sale size equals what was actually demanded, the sale can sell out even when the launch was undersubscribed, which lets the normal OpenFour migration run.
+5. **Claim.** When oversubscribed, a bidder receives `floor(amount x sold x 1e18 / totalDemand)` token base units and pays `ceil(amount x sold x price / totalDemand)`; otherwise the full amount at full price. The refund is `paid - cost + deposit`. Rounding favours the contract by a few wei, so it is never short (checked numerically over 200,000 random cases and by a fuzz test).
 
 ## 5. Module mapping
 
@@ -51,7 +51,7 @@ Instead, a separate contract (the **rail**) runs the sealed-bid stage, then crea
 
 - `fund()` is removed. Tokens are created after the sealed stage.
 - `claim()` pays tokens held by the rail after `finalize`.
-- New `finalize()`; token metadata and the preset id are fixed at deployment, so anyone can finalize and the creator cannot stall.
+- New `finalize()` with no arguments: the token metadata lives in the launcher adapter, so anyone can finalize and the creator cannot stall.
 - New **escape hatch**: if `finalize` has not succeeded within a fixed time after the reveal window, every revealer can reclaim `paid + deposit` in full. Bidder money can never be trapped by a failing Core call.
 - `maxBid`, minimum windows and the pull-based token claim stay as in v2.
 
@@ -72,6 +72,7 @@ Instead, a separate contract (the **rail**) runs the sealed-bid stage, then crea
 ## 9. Limits
 
 - Unaudited. Testnet only.
+- The launcher adapter receives the raise, so it must be the reviewed official one. The escape hatch covers a launcher that fails, not one that is malicious.
 - Official registration and any production use depend on OpenFour review, not on us.
 - The sealed stage hides amounts only until reveal; wallet addresses and timing are public.
 
