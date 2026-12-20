@@ -7,9 +7,11 @@ interface IRailERC20 {
 }
 
 /// @notice Adapter that creates the token and buys the sale. The real one will talk to OpenFour Core.
-/// @dev launch() must create the token, buy `saleAmount` whole tokens with msg.value and send them to msg.sender.
+/// @dev launch() must create the token, buy `saleAmount` whole tokens and send them to msg.sender.
+///      msg.value is the raise plus any extra BNB the finalize caller sent (for example a creation fee).
+///      `data` is an opaque payload from the finalize caller (for OpenFour: the signed creation request).
 interface ILauncher {
-    function launch(uint256 saleAmount) external payable returns (address token, uint256 tokensReceived);
+    function launch(uint256 saleAmount, bytes calldata data) external payable returns (address token, uint256 tokensReceived);
 }
 
 /// @title SealedRail
@@ -143,14 +145,15 @@ contract SealedRail {
     }
 
     /// @notice Anyone can launch once, within FINALIZE_WINDOW after the reveal window.
-    function finalize() external nonReentrant {
+    /// @dev `data` goes to the launcher unchanged, and so does any BNB sent with the call.
+    function finalize(bytes calldata data) external payable nonReentrant {
         if (!settled) revert NotSettled();
         if (finalized) revert AlreadyFinalized();
         if (sold == 0) revert NothingToLaunch();
         if (block.timestamp >= uint256(revealEnd) + FINALIZE_WINDOW) revert FinalizeExpired();
         finalized = true;
         uint256 raise = sold * price;
-        (address t, uint256 got) = launcher.launch{value: raise}(sold);
+        (address t, uint256 got) = launcher.launch{value: raise + msg.value}(sold, data);
         if (t == address(0) || got < sold * UNIT) revert LaunchMismatch();
         token = t; tokensReceived = got;
         emit Finalized(t, sold, raise, got);
