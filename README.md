@@ -7,6 +7,8 @@
 - **Live demo (browser simulation):** https://sealed-launch-eta.vercel.app
 - **Real run on BSC testnet (chain ID 97), contract v2:** [SealedLaunch on BscScan](https://testnet.bscscan.com/address/0xd6e0e1a70f21fe736dab048707c8770d6d7b6a00)
 - **Earlier v1 run (kept for history):** [v1 on BscScan](https://testnet.bscscan.com/address/0xac950ce10a280b11ac4a953c36f3ef1bf5c626c8)
+- **Wallet app (BSC testnet):** https://sealed-launch-eta.vercel.app/app.html
+- **Run driven from a phone wallet:** [SealedLaunch on BscScan](https://testnet.bscscan.com/address/0xdd42c3efb8586bd8275041e81d6ab6743a5eefcd)
 - **License:** MIT
 - **Status:** prototype. Testnet only. **Not audited.**
 
@@ -44,6 +46,7 @@ The browser simulation was updated to match: exact integer maths (BigInt), the `
 | Part | What it is | Status |
 |---|---|---|
 | `index.html` | Browser **simulation** of the full flow with **demo data** (no chain, no real tokens). Includes 16 in-browser tests, a verify page and the threat model. | Working, deployed on Vercel |
+| `app.html` | Wallet app: connects an EVM wallet on BSC testnet and calls the contract (commit, reveal, settle, claim). The salt is kept in the browser. | Used for one full run from a phone |
 | `src/SealedLaunch.sol` | Solidity contract (v2) with the same logic. | Tested in CI (36 Foundry tests) and run on BSC testnet |
 | `test/Mock.sol` | Open-mint ERC-20 used as the sale token. **Testnet only.** | Test helper |
 | `scripts/` | Deploy and demo-run scripts (viem). | Used for the testnet run |
@@ -64,6 +67,14 @@ A script deployed the contract (5 transactions) and four **demo wallets controll
 | Eli | committed, never revealed | 0 (deposit forfeited) |
 
 After `sweepDust()`, the script read 0 tokens left in the contract. This shows the mechanism works. It does **not** show that independent users used it. Transaction hashes are in `deployments/demo-run-97.json`.
+
+## Wallet app (real wallet, real contract)
+
+`app.html` (live at https://sealed-launch-eta.vercel.app/app.html) talks to the contract directly from a wallet. There is no server. The builder ran a full launch from a phone with one MetaMask wallet on a separate v2 contract: commit 100 tokens, reveal, settle, claim ([BscScan](https://testnet.bscscan.com/address/0xdd42c3efb8586bd8275041e81d6ab6743a5eefcd)). Total demand was 100 tokens, below the supply of 1000. Addresses are in `deployments/wallet-launch-97.json`.
+
+- This was **one wallet controlled by the builder**, not independent users.
+- MetaMask may show a "continue at your own risk" warning for this new domain. The page only asks the wallet to connect, switch to BSC testnet and send calls to the launch contract. It asks for no token approvals and no signatures, and the source is in this repo. Use a testnet-only account.
+- The page calls whatever contract address it is given. Only open `?launch=` links that you made yourself.
 
 ## Tests
 
@@ -102,7 +113,8 @@ Hidden during commit: the amount and the salt. Public: wallet, commitment hash, 
 - The creator can bid from their own wallets and can set a very low price. Creators and tokens are not vetted.
 - If the sale token blocks transfers, the bidder's BNB refund is safe, but the tokens stay in `owed` until the token allows transfers again. Tokens still need to be vetted.
 - `sweepDust()` works only after every revealer has claimed. A revealer who never claims blocks it.
-- The contract is unaudited and untested beyond the tests above and one testnet run.
+- The wallet app calls any contract address it is given, so a `?launch=` link from someone else could point to a hostile contract.
+- The contract is unaudited and untested beyond the tests above and two testnet runs (the scripted demo and the wallet app run).
 - The browser simulation and the contract use different hash functions (SHA-256 vs keccak256) with the same fields. They are not byte-identical.
 
 ## Misuse risks
@@ -115,10 +127,10 @@ OpenFour Hub lets builders create custom launch mechanisms. **We have not integr
 
 ## Next milestones
 
-1. Connect the front end to the contract with a wallet.
-2. Independent security review.
-3. Read OpenFour Hub interfaces and write an adapter design.
-4. Price floor, minimum bid and creator-bid disclosure.
+1. Independent security review.
+2. Read OpenFour Hub interfaces and write an adapter design.
+3. Price floor, minimum bid and creator-bid disclosure.
+4. Let independent testers run the wallet app (so far only the builder has) and add WalletConnect.
 
 ## Prior work and credits
 
