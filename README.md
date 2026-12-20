@@ -123,7 +123,7 @@ A fair-looking launch mechanism can still front a bad token. Sealed bids do not 
 
 ## OpenFour / Four.meme path (design only, not integrated)
 
-OpenFour is Four.Meme's modular launch engine: a launch is split into token, vault, curve, trade and migrate modules coordinated by a Core contract. **We have read the Developer Guide and written a design, but nothing is built or deployed yet.** The Sealed-Launch contract in this repo does not call OpenFour today.
+OpenFour is Four.Meme's modular launch engine: a launch is split into token, vault, curve, trade and migrate modules coordinated by a Core contract. **We have read the Developer Guide and written a design. Built so far: `src/SealedRail.sol`, the sealed-bid stage with a pluggable launcher, tested against a mock launcher. Not built: the real OpenFour launcher adapter, the trade module and the preset validator.** Nothing here calls OpenFour yet.
 
 Plan: a **rail** contract runs the sealed-bid stage, then creates the token through OpenFour Core on a Sealed preset and buys the sale with the money collected. Bidders then claim tokens pro-rata. New pieces: the rail, a trade module that lets only the rail buy, and a preset validator. The sale size is set from the real sealed demand. Full design, open questions and test plan: [docs/openfour-adapter.md](docs/openfour-adapter.md).
 
