@@ -123,7 +123,7 @@ A fair-looking launch mechanism can still front a bad token. Sealed bids do not 
 
 ## OpenFour / Four.meme path (design only, not integrated)
 
-OpenFour is Four.Meme's modular launch engine: a launch is split into token, vault, curve, trade and migrate modules coordinated by a Core contract. **We have read the Developer Guide and written a design. Built so far: `src/SealedRail.sol`, the sealed-bid stage with a pluggable launcher, tested against a mock launcher. Not built: the real OpenFour launcher adapter, the trade module and the preset validator.** Nothing here calls OpenFour yet.
+OpenFour is Four.Meme's modular launch engine: a launch is split into token, vault, curve, trade and migrate modules coordinated by a Core contract. **We have read the Developer Guide and written a design. Built so far: `src/SealedRail.sol` (the sealed-bid stage with a pluggable launcher, tested against a mock launcher), `src/SealedTradeModule.sol` and `src/SealedPresetValidator.sol`, with OpenFour's public types vendored. Not built: the real launcher adapter that calls OpenFour Core.** Nothing here calls OpenFour yet and nothing is registered with OpenFour.
 
 Plan: a **rail** contract runs the sealed-bid stage, then creates the token through OpenFour Core on a Sealed preset and buys the sale with the money collected. Bidders then claim tokens pro-rata. New pieces: the rail, a trade module that lets only the rail buy, and a preset validator. The sale size is set from the real sealed demand. Full design, open questions and test plan: [docs/openfour-adapter.md](docs/openfour-adapter.md).
 
@@ -138,4 +138,4 @@ Limits: official registration of modules and presets is done by OpenFour after r
 
 ## Prior work and credits
 
-Commit-reveal is a well-known technique. This code was written for this hackathon, with AI assistance (Claude). Tests and the testnet runs are our own. Libraries: viem (scripts) and Foundry/forge-std (tests). The planned OpenFour integration pattern (a rail contract that creates the token through a preset and buys the sale with the raise) follows the approach documented by the PredictLaunch project; no code was copied.
+Commit-reveal is a well-known technique. This code was written for this hackathon, with AI assistance (Claude). Tests and the testnet runs are our own. Libraries: viem (scripts) and Foundry/forge-std (tests). The planned OpenFour integration pattern (a rail contract that creates the token through a preset and buys the sale with the raise) follows the approach documented by the PredictLaunch project; no code was copied from it. `src/OpenFourTypes.sol` and `src/IOpenFourPresetValidator.sol` are copied from OpenFour's public docs repository (MIT), and `src/SealedTradeModule.sol` follows the structure of its FairLaunchTradeModule reference.
