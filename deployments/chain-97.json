@@ -1,13 +1,17 @@
 {
   "chainId": 97,
+  "version": "sealed-v2",
   "deployer": "0xf70DCc08f853e1c17858142D9e9fcc4ddbDC4252",
-  "token": "0x139640c62827c20b288b1ea563a24c95e6cd3634",
-  "launch": "0xac950ce10a280b11ac4a953c36f3ef1bf5c626c8",
-  "commitEnd": "1797712964",
-  "revealEnd": "1797713084",
+  "token": "0x27588a0ae3d4b9d48bddd11e0b86cd35be1439e5",
+  "launch": "0xd6e0e1a70f21fe736dab048707c8770d6d7b6a00",
+  "commitEnd": "1797769207",
+  "revealEnd": "1797771307",
   "params": {
     "supplyTokens": 1000,
     "priceTBNBPerToken": "0.0001",
-    "depositTBNB": "0.001"
+    "depositTBNB": "0.001",
+    "maxBidTokens": 800,
+    "commitSeconds": "2400",
+    "revealSeconds": "2100"
   }
 }
