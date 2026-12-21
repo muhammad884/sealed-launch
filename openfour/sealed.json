@@ -1,0 +1,73 @@
+{
+  "id": "sealed",
+  "name": "Sealed",
+  "description": "Sealed-bid allocation stage: only the launcher may buy, nobody may sell, fixed price",
+  "version": "1.0.0",
+  "validator": {
+    "contract": "SealedPresetValidator",
+    "args": [
+      "0x0000000000000000000000000000000000000000",
+      "1000000000000000000000000"
+    ]
+  },
+  "tokenImpl": {
+    "reuse": "fork"
+  },
+  "modules": {
+    "token": {
+      "contract": "StandardTokenModule",
+      "keySource": "module.token.standard",
+      "reuse": true
+    },
+    "vault": {
+      "contract": "StandardVault",
+      "keySource": "module.vault.standard",
+      "reuse": true
+    },
+    "curve": {
+      "contract": "FairLaunchCurveModule",
+      "keySource": "module.curve.fair_launch"
+    },
+    "trade": {
+      "contract": "SealedTradeModule",
+      "keySource": "module.trade.sealed_launch"
+    },
+    "migrate": {
+      "contract": "FairLaunchMigrateModule",
+      "keySource": "module.migrate.fair_launch"
+    },
+    "customData": {
+      "contract": "FairLaunchCustomDataModule",
+      "keySource": "module.data.fair_launch"
+    }
+  },
+  "create": {
+    "name": "Sealed Demo",
+    "symbol": "SEAL",
+    "tokenUri": "",
+    "maxSupply": "1000000",
+    "saleAmount": "1000",
+    "raiseAmount": "0.1",
+    "curve": {
+      "fixedPrice": "0.0001",
+      "sellPenaltyBps": "0",
+      "enableSell": false,
+      "minPurchase": "1000000000000000000",
+      "maxPurchase": "10000000000000000000000"
+    },
+    "trade": {
+      "allowedBuyer": "0x0000000000000000000000000000000000000000"
+    },
+    "migrate": {
+      "softCap": "0",
+      "duration": "604800",
+      "tokenLiquidityAmount": "200000000000000000000000",
+      "maxQuoteToUse": "0"
+    }
+  },
+  "loop": {
+    "buyAmount": "1",
+    "sellAmount": "0",
+    "sell": false
+  }
+}

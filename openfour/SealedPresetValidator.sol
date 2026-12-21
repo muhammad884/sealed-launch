@@ -11,7 +11,7 @@ import {IOpenFourPresetValidator} from "../interfaces/IOpenFourPresetValidator.s
 ///      Not yet checked here: raiseAmount == saleAmount x price (needs the curve params layout).
 ///      `tradeParams` must be abi.encode(address allowedBuyer), the SealedTradeModule config.
 contract SealedPresetValidator is IOpenFourPresetValidator {
-    address public immutable quoteAsset;
+    address public immutable quoteAsset; // required quote asset; zero means any quote asset is accepted
     uint256 public immutable pinnedMaxSupply;
 
     error BadSupply();
@@ -32,7 +32,7 @@ contract SealedPresetValidator is IOpenFourPresetValidator {
         if (p.maxSupply != pinnedMaxSupply) revert BadSupply();
         if (p.saleAmount == 0 || p.saleAmount > p.maxSupply) revert BadSale();
         if (p.raiseAmount == 0) revert BadRaise();
-        if (p.quoteAsset != quoteAsset) revert BadQuote();
+        if (quoteAsset != address(0) && p.quoteAsset != quoteAsset) revert BadQuote();
         if (p.tradeParams.length != 32) revert BadTradeParams();
         address buyer = abi.decode(p.tradeParams, (address));
         if (buyer == address(0) || buyer.code.length == 0) revert BadBuyer();

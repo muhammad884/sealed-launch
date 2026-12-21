@@ -200,6 +200,13 @@ describe("Sealed preset modules", function () {
     );
   });
 
+  it("a validator with a zero quote asset accepts any quote asset", async function () {
+    const s = await deploySuite();
+    const any = await ethers.deployContract("SealedPresetValidator", [ethers.ZeroAddress, MAX_SUPPLY]);
+    const buyer = await s.core.getAddress();
+    await expect(any.validate(1001, okParams(ethers.Wallet.createRandom().address, buyer))).to.not.be.reverted;
+  });
+
   it("the trade module config is 32 bytes, which is what the validator expects", async function () {
     expect(ethers.dataLength(encodeTrade(ethers.Wallet.createRandom().address))).to.equal(32);
   });
