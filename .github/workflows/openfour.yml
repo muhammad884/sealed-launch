@@ -1,0 +1,34 @@
+name: openfour
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "openfour/**"
+      - ".github/workflows/openfour.yml"
+jobs:
+  hardhat:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: four-meme-community/openfour-docs
+          path: openfour-docs
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Copy our modules into the OpenFour starter
+        run: |
+          S=openfour-docs/developer/startup
+          cp openfour/SealedTradeModule.sol $S/contracts/modules/trade/
+          cp openfour/SealedPresetValidator.sol $S/contracts/validators/
+          cp openfour/sealed.test.js $S/test/
+      - name: Install
+        working-directory: openfour-docs/developer/startup
+        run: npm install
+      - name: Compile (solc 0.8.24, optimizer 200, viaIR)
+        working-directory: openfour-docs/developer/startup
+        run: npx hardhat compile
+      - name: Test
+        working-directory: openfour-docs/developer/startup
+        run: npx hardhat test test/sealed.test.js
