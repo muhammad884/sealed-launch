@@ -1,0 +1,84 @@
+name: openfour-fork
+on:
+  workflow_dispatch:
+jobs:
+  fork:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      LOCAL_RPC: "http://127.0.0.1:8545"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: four-meme-community/openfour-docs
+          path: openfour-docs
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: foundry-rs/foundry-toolchain@v1
+
+      - name: Start a local fork of BSC testnet
+        run: |
+          nohup anvil --fork-url https://bsc-testnet.publicnode.com --port 8545 --chain-id 97 > anvil.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -s -X POST -H 'content-type: application/json' --data '{"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}' $LOCAL_RPC | grep -q result; then echo "fork ready"; break; fi
+            sleep 2
+          done
+          tail -n 5 anvil.log
+
+      - name: Create a fresh throwaway deployer key and fund it on the fork only
+        run: |
+          KEY=0x$(openssl rand -hex 32)
+          echo "::add-mask::$KEY"
+          echo "DEPLOYER_KEY=$KEY" >> $GITHUB_ENV
+          ADDR=$(cast wallet address --private-key $KEY)
+          cast rpc anvil_setBalance $ADDR 0x3635C9ADC5DEA00000 --rpc-url $LOCAL_RPC
+          echo "deployer address: $ADDR"
+
+      - name: Write env files for the OpenFour toolkit
+        run: |
+          cd openfour-docs/developer
+          printf 'DEPLOYER_PRIVATE_KEY=%s\nBSC_TESTNET_RPC_URL=%s\nRPC_URL=%s\n' "$DEPLOYER_KEY" "$LOCAL_RPC" "$LOCAL_RPC" > .env
+          cp .env fork-deploy/.env
+          cp .env startup/.env
+
+      - name: Deploy a developer-owned OpenFour (Core, Registry, ...) on the fork
+        working-directory: openfour-docs/developer/fork-deploy
+        run: |
+          npm install
+          npm run fork
+          ls out
+          mkdir -p ../workbench/data
+          cp out/fork-deployment.json ../workbench/data/fork.json
+
+      - name: Copy our contracts, tests and preset into the starter
+        run: |
+          S=openfour-docs/developer/startup
+          mkdir -p $S/contracts/sealed
+          cp src/SealedRail.sol src/OpenFourLauncher.sol $S/contracts/sealed/
+          sed -i 's/pragma solidity 0.8.28;/pragma solidity ^0.8.20;/' $S/contracts/sealed/*.sol
+          cp openfour/SealedTradeModule.sol $S/contracts/modules/trade/
+          cp openfour/SealedPresetValidator.sol $S/contracts/validators/
+          cp openfour/sealed.test.js $S/test/
+          cp openfour/sealed.json $S/presets/
+
+      - name: Install and compile (solc 0.8.24, optimizer 200, viaIR)
+        working-directory: openfour-docs/developer/startup
+        run: |
+          npm install
+          npx hardhat compile
+
+      - name: Unit tests
+        working-directory: openfour-docs/developer/startup
+        run: npx hardhat test test/sealed.test.js
+
+      - name: Register the Sealed preset on the fork
+        working-directory: openfour-docs/developer/startup
+        env:
+          PRESET: sealed
+        run: npx hardhat run scripts/register.js --network bsctestnet
+
+      - name: Show the end of the fork log
+        if: always()
+        run: tail -n 30 anvil.log || true
