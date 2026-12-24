@@ -150,6 +150,11 @@ contract OpenFourLauncherTest is Test {
         rail.run{value: RAISE}(launcher, SALE, _data(RAISE + 1));
     }
 
+    function test_CreateFeeCannotComeFromRaise() public {
+        vm.expectRevert(_bad("create value"));
+        rail.run{value: RAISE}(launcher, SALE, _data(1));
+    }
+
     function test_ShortDeliveryReverts() public {
         core.setShortBy(1);
         vm.expectRevert(OpenFourLauncher.Short.selector);
