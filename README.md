@@ -79,12 +79,13 @@ Safety rules in the rail and launcher:
 - The creator can withdraw forfeited deposits only after the launch happens, or if nobody revealed. If the launch fails, those deposits stay in the contract.
 - If no launch happens within 3 days of the reveal window closing, revealers can take back their payment and deposit.
 - The rail checks that the tokens really arrived before it accepts a launch.
+- A token creation fee must be paid with extra BNB by whoever calls `finalize`. It cannot come out of the bidders' raise.
 - The buy must spend at least `minSpendBps` of the raise (50% in the fork run). **The rest goes to the creator**, so bidders should read this value and the curve settings.
 
 ## Tests
 
 - **In-browser (16):** run them on the live site under More > Tests.
-- **Foundry:** 27 tests for `SealedLaunch`, 9 for its v2 rules, 18 for `SealedRail` and 13 for `OpenFourLauncher` with a mock Core (including fuzz tests), plus tests for the trade module and preset validator. They run on every push in GitHub Actions (solc 0.8.28, EVM `paris`).
+- **Foundry:** 27 tests for `SealedLaunch`, 9 for its v2 rules, 18 for `SealedRail` and 14 for `OpenFourLauncher` with a mock Core (including fuzz tests), plus tests for the trade module and preset validator. They run on every push in GitHub Actions (solc 0.8.28, EVM `paris`).
 
 Reproduce:
 
