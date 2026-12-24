@@ -14,6 +14,7 @@ flowchart LR
 - **Real run on BSC testnet (chain ID 97), contract v2:** [SealedLaunch on BscScan](https://testnet.bscscan.com/address/0xd6e0e1a70f21fe736dab048707c8770d6d7b6a00)
 - **Run driven from a phone wallet:** [SealedLaunch on BscScan](https://testnet.bscscan.com/address/0xdd42c3efb8586bd8275041e81d6ab6743a5eefcd)
 - **Earlier v1 run (kept for history):** [v1 on BscScan](https://testnet.bscscan.com/address/0xac950ce10a280b11ac4a953c36f3ef1bf5c626c8)
+- **Create your own test launch:** https://sealed-launch-eta.vercel.app/create.html
 - **License:** MIT
 - **Status:** prototype. Testnet only. **Not audited.**
 
@@ -62,7 +63,9 @@ A script deployed the contract and four **demo wallets controlled by one person*
 
 This shows the mechanism works. It does **not** show that independent users used it. Transaction hashes are in `deployments/demo-run-97.json`.
 
-The builder also ran one full launch from a phone with one MetaMask wallet: commit 100 tokens, reveal, settle, claim. Addresses are in `deployments/wallet-launch-97.json`. The app's salt handling was changed after that run so that a second Commit cannot overwrite a saved salt; the new commit path has not yet been run on a fresh launch.
+The builder also ran one full launch from a phone with one MetaMask wallet: commit 100 tokens, reveal, settle, claim. Addresses are in `deployments/wallet-launch-97.json`. The app's salt handling was then changed so that a second Commit cannot overwrite a saved salt. The builder ran the new version on a fresh launch made with `create.html`: commit 100 tokens, reveal, settle, claim ([BscScan](https://testnet.bscscan.com/address/0x4662f6fD4b643006a669cBEdE49b0D40a4dDf138)). This was again one wallet, not independent users.
+
+`create.html` creates a test launch from a phone wallet. It deploys a test token and a launch, then approves and funds it with that test token.
 
 MetaMask may show a warning for this new domain. The page asks the wallet to connect, switch to BSC testnet and send transactions to the launch contract. It does not request token approvals or message signatures. Use a testnet-only account.
 
