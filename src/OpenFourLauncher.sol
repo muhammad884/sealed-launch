@@ -27,7 +27,7 @@ interface IRailPrice {
 ///
 ///      `data` (passed by whoever calls SealedRail.finalize) is abi.encode(bytes createArgs, bytes signature, uint256 createValue):
 ///      the signed creation request, and how much of msg.value goes to `createToken` (the creation fee).
-///      The rest of msg.value is the buy budget. The launcher does not decode `createArgs`; it checks the result
+///      The rest of msg.value is the buy budget and must be at least the raise, so the fee is paid by the finalize caller. The launcher does not decode `createArgs`; it checks the result
 ///      instead. The buy must spend at least `minSpendBps` of the raise (sale amount x rail price), so a very cheap
 ///      curve cannot send almost the whole raise to `owner`. Anything left over goes to `owner`.
 contract OpenFourLauncher is ILauncher {
@@ -91,15 +91,16 @@ contract OpenFourLauncher is ILauncher {
         if (launched) revert AlreadyLaunched();
         launched = true;
         uint256 budget;
-        (token, budget) = _create(data);
+        (token, budget) = _create(saleAmount, data);
         _verify(token, saleAmount);
         tokensReceived = _buy(token, budget, saleAmount);
         _refundLeftover();
     }
 
-    function _create(bytes calldata data) private returns (address token, uint256 budget) {
+    function _create(uint256 saleAmount, bytes calldata data) private returns (address token, uint256 budget) {
         (bytes memory createArgs, bytes memory signature, uint256 createValue) = abi.decode(data, (bytes, bytes, uint256));
-        if (createValue > msg.value) revert BadToken("create value");
+        // the creation fee must come from extra BNB sent by the finalize caller, never from the bidders' raise
+        if (createValue > msg.value || msg.value - createValue < _raise(saleAmount)) revert BadToken("create value");
         budget = msg.value - createValue;
         token = core.createToken{value: createValue}(createArgs, signature);
     }
@@ -116,8 +117,11 @@ contract OpenFourLauncher is ILauncher {
     }
 
     function _checkSpend(uint256 spent, uint256 saleAmount) private view {
-        uint256 raise = saleAmount * IRailPrice(rail).price();
-        if (spent * BPS < raise * minSpendBps) revert Underspent();
+        if (spent * BPS < _raise(saleAmount) * minSpendBps) revert Underspent();
+    }
+
+    function _raise(uint256 saleAmount) private view returns (uint256) {
+        return saleAmount * IRailPrice(rail).price();
     }
 
     function _refundLeftover() private {
