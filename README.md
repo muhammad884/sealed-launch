@@ -44,7 +44,7 @@ Anyone can recompute the allocation from the public reveals.
 | `src/SealedLaunch.sol` | Standalone sale contract (v2). The token is escrowed before bidding. | Tested in CI and run on BSC testnet |
 | `src/SealedRail.sol` | Sealed-bid stage that launches the token after bidding, through a launcher. | Tested in CI and on a local fork |
 | `src/OpenFourLauncher.sol` | Adapter from the rail to OpenFour Core. | Unit tests in CI (mock Core) and a run on a local fork. |
-| `src/SealedTradeModule.sol`, `src/SealedPresetValidator.sol` | Sealed preset for OpenFour. | Tested in CI and on a local fork |
+| `src/SealedTradeModule.sol`, `src/SealedPresetValidator.sol` | Sealed preset for OpenFour. | Tested in CI. The local fork uses the OpenFour-tree copies in `openfour/`. |
 | `scripts/`, `build/`, `deployments/` | Deploy and demo scripts, generated ABI and bytecode, testnet addresses and transaction hashes. | Used for the testnet runs |
 
 `test/Mock.sol` is an open-mint ERC-20 for tests and testnet only. Everything the live site shows under "Demo" is synthetic.

@@ -35,6 +35,7 @@ small{color:var(--mut)}
   <label for="addr">Contract address</label>
   <input id="addr" autocomplete="off" spellcheck="false">
   <button class="btn alt" id="load">Load launch</button>
+  <div class="warn" id="unk" hidden><b>Unknown contract.</b> This address is not one of this project's listed test launches. Only continue if you or someone you trust created it, and check the value in your wallet before approving.</div>
 </div>
 
 <div id="msg"></div>
@@ -80,6 +81,7 @@ small{color:var(--mut)}
 <script>
 const RPC='https://data-seed-prebsc-1-s1.bnbchain.org:8545';
 const DEFAULT_LAUNCH='0xd6e0e1a70f21fe736dab048707c8770d6d7b6a00'; // v2 testnet run (already settled)
+const KNOWN=['0xd6e0e1a70f21fe736dab048707c8770d6d7b6a00','0xdd42c3efb8586bd8275041e81d6ab6743a5eefcd'];
 const ABI=[
  'function VERSION() view returns (string)','function supply() view returns (uint256)','function price() view returns (uint256)',
  'function deposit() view returns (uint256)','function maxBid() view returns (uint256)','function commitEnd() view returns (uint64)',
@@ -119,6 +121,7 @@ function save(amount,salt,h){
     return true;
   }catch(e){return false}
 }
+const wait=tx=>{say('Sent. Waiting for confirmation: '+tx.hash);return tx.wait()};
 const fmt=ts=>new Date(Number(ts)*1000).toLocaleString();
 
 async function ensureChain(){
@@ -141,6 +144,8 @@ async function connect(){
 
 async function load(){
   const a=$('addr').value.trim();
+  $('info').hidden=true;$('mine').hidden=true; // never leave buttons from an earlier contract on screen
+  $('unk').hidden=!ethers.isAddress(a)||KNOWN.includes(a.toLowerCase());
   if(!ethers.isAddress(a))return say('Enter a valid contract address.',1);
   const rp=prov||new ethers.JsonRpcProvider(RPC,97);
   C=new ethers.Contract(a,ABI,signer||rp);
@@ -190,7 +195,7 @@ async function doCommit(){
   const h=await C.commitmentOf(me,BigInt(n),salt);
   if(!save(n,salt,h))return say('Could not save the salt. Commit not sent.',1); // saved before sending
   say('Confirm the commit in your wallet…');
-  const tx=await C.commit(h,{value:S.dep});await tx.wait();
+  const tx=await C.commit(h,{value:S.dep});await wait(tx);
   await load();
   say('Committed. Your salt is saved in this browser; copy it as a backup.');
 }
@@ -199,11 +204,11 @@ async function doReveal(){
   if(!Number.isSafeInteger(n)||n<1)return say('Amount must be a whole number, at least 1.',1);
   if(!ethers.isHexString(salt,32))return say('Salt must be 0x followed by 64 hex characters.',1);
   say('Confirm the reveal in your wallet…');
-  const tx=await C.reveal(BigInt(n),salt,{value:BigInt(n)*S.pr});await tx.wait();
+  const tx=await C.reveal(BigInt(n),salt,{value:BigInt(n)*S.pr});await wait(tx);
   await load();
   say('Revealed.');
 }
-async function simple(fn,msg){say('Confirm in your wallet…');const tx=await C[fn]();await tx.wait();await load();say(msg)}
+async function simple(fn,msg){say('Confirm in your wallet…');const tx=await C[fn]();await wait(tx);await load();say(msg)}
 
 $('conn').onclick=()=>run(connect);
 $('load').onclick=()=>run(load);
