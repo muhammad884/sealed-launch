@@ -6,6 +6,8 @@
 - **Contract (`src/SealedLaunch.sol`).** One contract per launch. No loops, so gas does not grow with the number of bidders. Pull payments only.
 - **Scripts (`scripts/`).** viem scripts that deploy to BSC testnet and replay the flow with demo wallets. They refuse any chain ID other than 97.
 
+This page describes `SealedLaunch`. The sealed rail and OpenFour launcher are described in [openfour-adapter.md](openfour-adapter.md).
+
 ## Contract lifecycle
 
 ```
@@ -39,7 +41,7 @@ All amounts are whole tokens; the contract moves `amount * 10**decimals`.
 
 ## Commitment
 
-Contract: `keccak256(abi.encode("sealed-v1", chainid, address(this), wallet, amount, salt))`. Binding chain, contract and wallet stops a commitment being copied to another wallet, launch or chain. The salt is 32 random bytes.
+Contract: `keccak256(abi.encode("sealed-v2", chainid, address(this), wallet, amount, salt))`. Binding chain, contract and wallet stops a commitment being copied to another wallet, launch or chain. The salt is 32 random bytes.
 
 ## Testing layers
 

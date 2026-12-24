@@ -1,4 +1,4 @@
-# OpenFour adapter design (not implemented)
+# OpenFour adapter design (partly built)
 
 **Status: partly built.** `src/SealedRail.sol`, `src/SealedPresetValidator.sol`, `src/SealedTradeModule.sol` and `src/OpenFourLauncher.sol` are built and tested in CI. The full flow also ran on a local fork of BSC testnet with a developer-owned OpenFour deployment (workflow `openfour-fork`, script `openfour/sealed-flow.js`, output in `docs/openfour-fork-run.md`): the launcher created the token through the real Core, bought the whole sale with BNB, and the bidders claimed pro-rata. Nothing is deployed on a public chain or registered with OpenFour. It is based on the public OpenFour Developer Guide (four-meme-community/openfour-docs). Parts we have not confirmed are listed under "Open questions".
 

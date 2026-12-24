@@ -5,7 +5,7 @@
 | Stage | Hidden | Public |
 |---|---|---|
 | Commit | Amount, salt | Wallet, commitment hash, block time, fixed deposit |
-| Reveal | Salt is still unused afterwards | The revealed amount (in calldata and in the `Revealed` event) |
+| Reveal | Other bidders' unrevealed amounts | The revealed amount (calldata and `Revealed` event) and the salt (calldata) |
 | After settle | Nothing | Total demand, every allocation and refund, forfeited deposits |
 | Always | Nothing | Wallet addresses. The RPC provider and network can see IP addresses. |
 
@@ -20,7 +20,7 @@ On the contract, `bids(wallet)` shows only the hash until a bidder reveals. The 
 | Front-running | Amounts hidden before reveal | Timing and addresses are public; bidders can watch others' reveals |
 | Skipping reveal to avoid a bad outcome | Deposit is forfeited | Cannot be fully prevented |
 | Inflating demand for free | Full payment at reveal | Cheap if the creator sets a tiny price |
-| Splitting money over wallets | Pro-rata maths, no per-wallet advantage | No identity layer |
+| Splitting money over wallets | Pro-rata maths: no advantage below the cap | Several wallets get around `maxBid`; no identity layer |
 | Creator changing rules | Rules are immutable constructor arguments and hashed | The browser simulation cannot prove immutability |
 | Creator bidding in their own sale | Not prevented | Should be disclosed by the creator |
 | Reentrancy | Guard plus checks-effects-interactions | Tested only with one attacker contract |
