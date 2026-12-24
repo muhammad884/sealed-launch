@@ -21,6 +21,7 @@ main{max-width:560px;margin:0 auto}h1{font-size:20px}
 <h1>Create a test launch</h1>
 <div class="warn"><b>BSC testnet only.</b> Use a test account. You will approve 5 transactions.</div>
 <div class="card">1000 test tokens · 0.0001 tBNB each · deposit 0.001 tBNB · max 800 per wallet<br>Commit window: 40 minutes · Reveal window: 35 minutes</div>
+<div class="card"><b>What you will approve</b><br>1. Deploy a new test token.<br>2. Mint 1000 of it to your wallet.<br>3. Deploy the launch contract.<br>4. Let the launch contract take those test tokens.<br>5. Move the tokens into the launch.<br>Each step costs a small network fee. Have at least 0.005 tBNB. Bidding 100 tokens later needs about 0.011 tBNB more, plus fees.</div>
 <button class="btn" id="go">Connect and create</button>
 <div class="card" id="log">Keep this page open until it says Done.</div>
 <div class="card" id="done" hidden></div>
@@ -40,6 +41,7 @@ async function create(){
   const signer=await prov.getSigner(),me=await signer.getAddress();
   const [sl,tk]=await Promise.all([getJson('build/SealedLaunch.json'),getJson('build/MockERC20.json')]);
   const amount=1000n*10n**18n;
+  if(await prov.getBalance(me)<ethers.parseEther('0.005'))throw new Error('Not enough tBNB. You need at least 0.005 tBNB for fees. Nothing was sent.');
 
   say('1/5 Deploy the test token. Confirm in your wallet…');
   const token=await new ethers.ContractFactory(tk.abi,tk.bytecode,signer).deploy();

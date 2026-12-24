@@ -88,7 +88,7 @@ Safety rules in the rail and launcher:
 ## Tests
 
 - **In-browser (16):** run them on the live site under More > Tests.
-- **Foundry:** 27 tests for `SealedLaunch`, 9 for its v2 rules, 18 for `SealedRail` and 14 for `OpenFourLauncher` with a mock Core (including fuzz tests), plus tests for the trade module and preset validator. They run on every push in GitHub Actions (solc 0.8.28, EVM `paris`).
+- **Foundry:** 27 tests for `SealedLaunch`, 9 for its v2 rules, 18 for `SealedRail` and 14 for `OpenFourLauncher` with a mock Core (including fuzz tests), plus tests for the trade module and preset validator, and fuzz tests with 20 bidders for both sale contracts. They run on every push in GitHub Actions (solc 0.8.28, EVM `paris`).
 
 Reproduce:
 
@@ -123,6 +123,7 @@ Hidden during commit: the amount and the salt. Public: wallet, commitment hash, 
 - If the sale token blocks transfers, the BNB refund is still paid, but the tokens stay in `owed` until transfers work again.
 - A revealer who never claims blocks `sweepDust()`. In `SealedLaunch` the creator also does not receive that bidder's payment.
 - The wallet app calls any contract address it is given. Only open `?launch=` links that you made yourself.
+- Windows have a 30 minute minimum but **no maximum**. A creator can set very distant end times and keep deposits locked for that long, so check the commit and reveal end times before you commit.
 - The contracts are unaudited.
 - The browser simulation uses SHA-256 and the contracts use keccak256, so they are not byte-identical.
 
