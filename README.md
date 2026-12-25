@@ -2,7 +2,7 @@
 
 [![tests](https://github.com/muhammad884/sealed-launch/actions/workflows/test.yml/badge.svg)](https://github.com/muhammad884/sealed-launch/actions) [![openfour](https://github.com/muhammad884/sealed-launch/actions/workflows/openfour.yml/badge.svg)](https://github.com/muhammad884/sealed-launch/actions) [![openfour-fork](https://github.com/muhammad884/sealed-launch/actions/workflows/openfour-fork.yml/badge.svg)](https://github.com/muhammad884/sealed-launch/actions/workflows/openfour-fork.yml)
 
-**Fairer token launches with sealed bids.** Bidders commit a hash of their amount, reveal it later, and tokens are split by public rules that anyone can recompute. Built for the BNB Privacy Hackathon, Four.meme / OpenFour track.
+**Fairer token launches with sealed bids.** No one can size their bid after seeing yours while bidding is open. Bidders commit a hash of their amount, reveal it later, and tokens are split by public rules that anyone can recompute. Built for the BNB Privacy Hackathon, Four.meme / OpenFour track.
 
 ```mermaid
 flowchart LR

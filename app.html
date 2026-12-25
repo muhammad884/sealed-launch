@@ -40,6 +40,14 @@ small{color:var(--mut)}
 
 <div id="msg"></div>
 
+<div class="card">
+  <h2>What is private here</h2>
+  <div class="r"><span>While bidding is open</span><b>Your amount and salt are hidden</b></div>
+  <div class="r"><span>After you reveal</span><b>Your amount and salt are public</b></div>
+  <div class="r"><span>Always public</span><b>Wallet, timing, deposit</b></div>
+  <p><small>Sealed-Launch stops others from sizing their bid after seeing yours while bidding is open. It does not make you anonymous. A new wallet for each launch makes linking harder, but where its funds came from can still identify you, and your RPC provider can see your IP address.</small></p>
+</div>
+
 <div class="card" id="info" hidden><h2>Launch</h2><div id="rows"></div></div>
 
 <div class="card" id="mine" hidden>
@@ -64,6 +72,7 @@ small{color:var(--mut)}
     <input id="ramt" inputmode="numeric">
     <label for="rsalt">Salt (0x…, 32 bytes)</label>
     <input id="rsalt" autocomplete="off" spellcheck="false">
+    <p><small><b>Revealing makes your amount public for good.</b> If you do not reveal before the window ends, you lose the deposit.</small></p>
     <div class="row"><button class="btn" id="bReveal">Reveal and pay</button><button class="btn alt" id="bCopy">Copy salt</button></div>
   </div>
 
