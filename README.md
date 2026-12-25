@@ -114,6 +114,10 @@ node scripts/demo.mjs        # full flow with 4 demo wallets (about 75 minutes o
 
 Hidden during commit: the amount and the salt. Public: wallet, commitment hash, timing, the fixed deposit. From the moment of each reveal that amount is public. **Never hidden:** wallet addresses and network metadata such as IP. Full detail in [docs/privacy-model.md](docs/privacy-model.md).
 
+## Privacy V2 (experimental)
+
+`zk/bid_proof` is a small Noir circuit that proves a committed bid is between 1 and `maxBid` without revealing the amount. Its tests run in CI. It is **not** connected to the contracts or the app and adds no privacy today. The plan and its limits are in [docs/privacy-v2.md](docs/privacy-v2.md).
+
 ## Known limitations
 
 - Amounts are hidden only until reveal. A bidder who sees others' reveals can skip their own; the deposit discourages this but does not prevent it.
