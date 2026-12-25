@@ -67,7 +67,12 @@ The builder also ran one full launch from a phone with one MetaMask wallet: comm
 
 `create.html` creates a test launch from a phone wallet. It deploys a test token and a launch, then approves and funds it with that test token.
 
-MetaMask may show a warning for this new domain. The page asks the wallet to connect, switch to BSC testnet and send transactions to the launch contract. It does not request token approvals or message signatures. Use a testnet-only account.
+**Wallet requests.** Every transaction needs your approval and signature in the wallet.
+
+- `app.html` (use an existing launch) connects the wallet, switches to BSC testnet and sends commit, reveal, settle and claim transactions. It does not request token approvals or message or typed-data signatures.
+- `create.html` (make a test launch) sends five transactions: deploy a test token, mint it, deploy the launch, **approve** the launch to take that test token, and fund the launch.
+
+MetaMask earlier showed a "Malicious site" alert for this domain; the builder reported it to Blockaid and the alert was removed. Always check what you are approving, and use a testnet-only account.
 
 ## OpenFour / Four.meme integration
 
@@ -88,7 +93,7 @@ Safety rules in the rail and launcher:
 ## Tests
 
 - **In-browser (16):** run them on the live site under More > Tests.
-- **Foundry:** 27 tests for `SealedLaunch`, 9 for its v2 rules, 18 for `SealedRail` and 14 for `OpenFourLauncher` with a mock Core (including fuzz tests), plus tests for the trade module and preset validator, and fuzz tests with 20 bidders for both sale contracts. They run on every push in GitHub Actions (solc 0.8.28, EVM `paris`).
+- **Foundry:** 27 tests for `SealedLaunch`, 9 for its v2 rules, 18 for `SealedRail` and 14 for `OpenFourLauncher` with a mock Core (including fuzz tests), plus tests for the trade module and preset validator, and fuzz tests with 20 bidders for both sale contracts. They run on every push in GitHub Actions (solc 0.8.28, EVM `paris`). The last checked run had 89 tests passed and 0 failed.
 
 Reproduce:
 
@@ -112,11 +117,29 @@ node scripts/demo.mjs        # full flow with 4 demo wallets (about 75 minutes o
 
 ## Privacy model (short)
 
-Hidden during commit: the amount and the salt. Public: wallet, commitment hash, timing, the fixed deposit. From the moment of each reveal that amount is public. **Never hidden:** wallet addresses and network metadata such as IP. Full detail in [docs/privacy-model.md](docs/privacy-model.md).
+| Data | During commit | After the bidder reveals |
+|---|---|---|
+| Bid amount and salt | Hidden | Public |
+| Wallet address, commitment hash, timing, fixed deposit | Public | Public |
+
+The contracts do not hide network metadata such as your IP address. Payments, refunds and token claims are public. Sealed-Launch is **not** anonymous or fully private. Full detail in [docs/privacy-model.md](docs/privacy-model.md).
 
 ## Privacy V2 (experimental)
 
-`zk/bid_proof` is a small Noir circuit that proves a committed bid is between 1 and `maxBid` without revealing the amount. Its tests run in CI. It is **not** connected to the contracts or the app and adds no privacy today. The plan and its limits are in [docs/privacy-v2.md](docs/privacy-v2.md).
+`zk/bid_proof` is a small Noir circuit. It proves that the amount inside a commitment is between 1 and `maxBid` without revealing it. The circuit uses its own Pedersen commitment, not the keccak256 commitment of the contracts. Its tests run in the `zk` GitHub Actions workflow.
+
+It has no on-chain verifier and is **not** connected to the contracts or the frontend, so it gives users no privacy today. It does not hide BNB payments, refunds, token claims or transaction metadata.
+
+### Private tickets (proposed, not implemented)
+
+The idea is to reduce the link between the wallet that funds a bid and the wallet that takes part, using equal-sized tickets, ZK proofs and nullifiers (so a ticket cannot be used twice). It would not guarantee anonymity:
+
+- It only helps if many people use it.
+- Funding trails, the number of tickets bought and timing may still link wallets.
+- A relayer operator may see metadata.
+- It needs new contracts, new circuits and a security review.
+
+See [docs/privacy-v2.md](docs/privacy-v2.md).
 
 ## Known limitations
 
