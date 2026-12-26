@@ -29,3 +29,36 @@ jobs:
           printf '[package]\nname = "ticket"\ntype = "bin"\nauthors = [""]\n\n[dependencies]\n' > build-ticket/Nargo.toml
       - run: nargo test
         working-directory: build-ticket
+  verifier:
+    needs: ticket
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: noir-lang/noirup@v0.1.5
+        with:
+          toolchain: 1.0.0-beta.22
+      - uses: foundry-rs/foundry-toolchain@v1
+      - name: Install Barretenberg
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/AztecProtocol/aztec-packages/refs/heads/next/barretenberg/bbup/install | bash
+          "$HOME/.bb/bbup" -v 5.0.0-nightly.20260522
+      - name: Generate the Solidity verifier
+        run: |
+          mkdir -p build-ticket/src
+          cp zk/ticket.nr build-ticket/src/main.nr
+          printf '[package]\nname = "ticket"\ntype = "bin"\nauthors = [""]\n\n[dependencies]\n' > build-ticket/Nargo.toml
+          cd build-ticket
+          nargo compile
+          "$HOME/.bb/bb" write_vk -b target/ticket.json -o target/vk -t evm
+          "$HOME/.bb/bb" write_solidity_verifier -k target/vk/vk -o target/TicketVerifier.sol -t evm
+      - name: Measure the verifier size (limit is 24576 bytes)
+        run: |
+          mkdir -p size/src
+          cp build-ticket/target/TicketVerifier.sol size/src/
+          printf '[profile.default]\nsrc = "src"\noptimizer = true\noptimizer_runs = 1\nevm_version = "paris"\n' > size/foundry.toml
+          cd size
+          forge build --sizes || echo "Build failed or a contract is over the size limit: see the table above."
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ticket-verifier
+          path: build-ticket/target/TicketVerifier.sol
