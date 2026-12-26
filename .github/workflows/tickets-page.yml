@@ -1,0 +1,206 @@
+name: tickets-page
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: noir-lang/noirup@v0.1.5
+        with:
+          toolchain: 1.0.0-beta.22
+      - uses: foundry-rs/foundry-toolchain@v1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Circuits, verifier and contracts
+        run: |
+          grep -q leafAt src/SealedTickets.sol
+          mkdir -p web/src t/src h/src c/src
+          cp zk/ticket.nr t/src/main.nr
+          printf '[package]\nname = "ticket"\ntype = "bin"\nauthors = [""]\n\n[dependencies]\n' > t/Nargo.toml
+          printf '[package]\nname = "hash"\ntype = "bin"\nauthors = [""]\n\n[dependencies]\n' > h/Nargo.toml
+          echo 'fn main(a: Field, b: Field) -> pub Field { std::hash::pedersen_hash([a, b]) }' > h/src/main.nr
+          (cd t && nargo compile) && (cd h && nargo compile)
+          cp t/target/ticket.json h/target/hash.json web/src/
+          curl -sSfL https://raw.githubusercontent.com/AztecProtocol/aztec-packages/refs/heads/next/barretenberg/bbup/install | bash
+          "$HOME/.bb/bbup" -v 5.0.0-nightly.20260522
+          "$HOME/.bb/bb" write_vk -b t/target/ticket.json -o t/target/vk -t evm
+          "$HOME/.bb/bb" write_solidity_verifier -k t/target/vk/vk -o c/src/TicketVerifier.sol -t evm
+          cp src/SealedTickets.sol test/Mock.sol c/src/
+          printf '[profile.default]\nsrc = "src"\noptimizer = true\noptimizer_runs = 1\nevm_version = "paris"\n' > c/foundry.toml
+          (cd c && forge build)
+          node -e '
+            const fs = require("fs"), out = {};
+            const take = (f, n) => { const j = JSON.parse(fs.readFileSync(`c/out/${f}/${n}.json`)); out[n] = { abi: j.abi, code: j.bytecode.object, links: j.bytecode.linkReferences }; };
+            for (const f of fs.readdirSync("c/out/TicketVerifier.sol")) take("TicketVerifier.sol", f.split(".")[0]);
+            take("SealedTickets.sol", "SealedTickets"); take("Mock.sol", "MockERC20");
+            fs.writeFileSync("web/src/artifacts.json", JSON.stringify(out));'
+      - name: Build the page
+        run: |
+          cd web
+          echo '{ "name": "tickets", "private": true, "type": "module" }' > package.json
+          cat > vite.config.js <<'JS'
+          import { defineConfig } from 'vite';
+          import { nodePolyfills } from 'vite-plugin-node-polyfills';
+          export default defineConfig({ base: './', plugins: [nodePolyfills()], worker: { format: 'es' },
+            build: { target: 'esnext', outDir: '../tickets', emptyOutDir: true } });
+          JS
+          cat > index.html <<'HTML'
+          <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+          <title>Sealed-Launch · Private tickets (experimental)</title>
+          <style>:root{color-scheme:light dark}body{font:16px/1.5 system-ui,sans-serif;max-width:560px;margin:0 auto;padding:16px}button,input{font:16px system-ui;padding:11px;margin:4px 0;border-radius:8px}button{font-weight:600}input{width:100%;box-sizing:border-box}pre{white-space:pre-wrap;word-break:break-all}section{border-top:1px solid #8886;padding:8px 0}</style></head><body>
+          <h1>Private tickets</h1>
+          <p><b>Experimental, unaudited, BSC testnet only.</b> Privacy only appears if many people buy tickets and you join from a different wallet. Funding that wallet from your first one links them. The creator posts the root.</p>
+          <section><button id="create">Create a test pool (8 approvals)</button></section>
+          <section><input id="pool" placeholder="Pool address"><button id="load">Connect and load</button><pre id="info"></pre></section>
+          <section><button id="buy">1. Buy a ticket (0.001 tBNB)</button><input id="note" placeholder="Your secret ticket note: back it up, never share"></section>
+          <section><button id="root">2. Creator: post the root</button></section>
+          <section><button id="join">3. Join with a ZK proof</button></section>
+          <section><button id="claim">4. Claim tokens</button></section>
+          <pre id="log"></pre>
+          <script type="module" src="./src/main.js"></script></body></html>
+          HTML
+          cat > src/main.js <<'JS'
+          import initACVM from '@noir-lang/acvm_js';
+          import initNoirC from '@noir-lang/noirc_abi';
+          import acvmUrl from '@noir-lang/acvm_js/web/acvm_js_bg.wasm?url';
+          import noircUrl from '@noir-lang/noirc_abi/web/noirc_abi_wasm_bg.wasm?url';
+          import { Noir } from '@noir-lang/noir_js';
+          import { Barretenberg, UltraHonkBackend } from '@aztec/bb.js';
+          import { ethers } from 'ethers';
+          import ticket from './ticket.json';
+          import hashC from './hash.json';
+          import art from './artifacts.json';
+
+          const $ = (id) => document.getElementById(id);
+          const log = (m) => { $('log').textContent += m + '\n'; };
+          let signer, me, pool, ready;
+          const init = () => (ready ||= Promise.all([initACVM(fetch(acvmUrl)), initNoirC(fetch(noircUrl))]));
+          const hex = (v) => ethers.toBeHex(BigInt(v), 32);
+          let hasher;
+          const hash = async (a, b) => { await init(); hasher ||= new Noir(hashC); return hex((await hasher.execute({ a: hex(a), b: hex(b) })).returnValue); };
+
+          async function connect() {
+            if (!window.ethereum) throw new Error('Open this page in the MetaMask browser.');
+            await window.ethereum.request({ method: 'eth_requestAccounts' });
+            await window.ethereum.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: '0x61' }] });
+            const p = new ethers.BrowserProvider(window.ethereum);
+            if ((await p.getNetwork()).chainId !== 97n) throw new Error('Switch to BSC testnet.');
+            signer = await p.getSigner(); me = await signer.getAddress();
+          }
+          const send = async (label, promise) => { log(label + ': confirm in your wallet…'); const tx = await promise; await tx.wait(); log(label + ': done'); };
+
+          async function deploy(name, args = [], libs = {}) {
+            const a = art[name];
+            let code = a.code.slice(2);
+            for (const file of Object.values(a.links || {})) for (const [lib, spots] of Object.entries(file)) {
+              libs[lib] ||= await (await deploy(lib, [], libs)).getAddress();
+              for (const s of spots) code = code.slice(0, s.start * 2) + libs[lib].slice(2).toLowerCase() + code.slice((s.start + s.length) * 2);
+            }
+            log('Deploy ' + name + ': confirm…');
+            const c = await new ethers.ContractFactory(a.abi, '0x' + code, signer).deploy(...args);
+            await c.waitForDeployment();
+            return c;
+          }
+          async function create() {
+            await connect();
+            const supply = ethers.parseEther('1000');
+            const v = await deploy('HonkVerifier');
+            const t = await deploy('MockERC20');
+            await send('Mint', t.mint(me, supply));
+            const now = (await signer.provider.getBlock('latest')).timestamp;
+            const s = await deploy('SealedTickets', [await v.getAddress(), await t.getAddress(), supply, ethers.parseEther('0.001'), now + 3900, 3600]);
+            $('pool').value = await s.getAddress();
+            log('Pool: ' + $('pool').value + ' (save this)');
+            await send('Approve', t.approve($('pool').value, supply));
+            await send('Fund', s.fund());
+            await load();
+          }
+          const key = () => 'ticket:' + $('pool').value.trim().toLowerCase();
+          async function load() {
+            await connect();
+            pool = new ethers.Contract($('pool').value.trim(), art.SealedTickets.abi, signer);
+            const [d, j, n, joined, root] = await Promise.all([pool.depositEnd(), pool.joinEnd(), pool.ticketCount(), pool.joinCount(), pool.root()]);
+            const t = (x) => new Date(Number(x) * 1000).toLocaleString();
+            $('info').textContent = 'Wallet: ' + me + '\nTickets: ' + n + ' · joined: ' + joined + '\nBuy until: ' + t(d) +
+              '\n' + (root === ethers.ZeroHash ? 'Root not posted yet' : 'Join until: ' + t(j) + ', then claim');
+            try { $('note').value ||= localStorage.getItem(key()) || ''; } catch (e) {}
+          }
+          async function leaves() {
+            const n = Number(await pool.ticketCount());
+            const out = [];
+            for (let i = 0; i < n; i++) out.push(await pool.leafAt(i));
+            return out;
+          }
+          async function tree(list, index) {
+            let level = list, i = index;
+            const path = [], right = [];
+            for (let d = 0; d < 8; d++) {
+              path.push(level[i ^ 1] || hex(0)); right.push((i & 1) === 1);
+              const next = [];
+              for (let k = 0; k < level.length; k += 2) next.push(await hash(level[k], level[k + 1] || 0));
+              level = next; i >>= 1;
+            }
+            return { root: level[0], path, right };
+          }
+          async function buy() {
+            const rand = () => hex(ethers.hexlify(ethers.randomBytes(31)));
+            const note = $('note').value.trim() || rand() + ':' + rand();
+            const [secret, nullifier] = note.split(':');
+            localStorage.setItem(key(), note); // saved before paying
+            $('note').value = note;
+            await send('Buy', pool.deposit(await hash(nullifier, secret), { value: ethers.parseEther('0.001') }));
+            await load();
+          }
+          async function postRoot() {
+            log('Computing the root…');
+            const list = await leaves();
+            if (!list.length) throw new Error('No tickets.');
+            await send('Post root', pool.postRoot((await tree(list, 0)).root));
+            await load();
+          }
+          async function join() {
+            const [secret, nullifier] = $('note').value.trim().split(':');
+            if (!nullifier) throw new Error('Paste your ticket note.');
+            log('Checking the tickets…');
+            const list = await leaves();
+            const index = list.indexOf(await hash(nullifier, secret));
+            if (index < 0) throw new Error('This note is not in this pool.');
+            const { root, path, right } = await tree(list, index);
+            if (root !== (await pool.root())) throw new Error('The posted root does not match the tickets. Do not join.');
+            const launch = await pool.launchId();
+            const nh = await hash(nullifier, launch);
+            log('Making the proof on this phone (may take a few minutes)…');
+            const { witness } = await new Noir(ticket).execute({ secret, nullifier, path, is_right: right, root, nullifier_hash: nh, launch_id: launch, recipient: me });
+            const backend = new UltraHonkBackend(ticket.bytecode, await Barretenberg.new({ threads: 1 }));
+            const { proof } = await backend.generateProof(witness, { verifierTarget: 'evm' });
+            await pool.join.staticCall(proof, nh, me);
+            await send('Join', pool.join(proof, nh, me));
+            await load();
+          }
+          const run = (f) => async () => {
+            document.querySelectorAll('button').forEach((b) => (b.disabled = true));
+            try { await f(); } catch (e) { log('ERROR: ' + String(e.shortMessage || e.message || e).slice(0, 300)); }
+            document.querySelectorAll('button').forEach((b) => (b.disabled = false));
+          };
+          $('create').onclick = run(create);
+          $('load').onclick = run(load);
+          $('buy').onclick = run(buy);
+          $('root').onclick = run(postRoot);
+          $('join').onclick = run(join);
+          $('claim').onclick = run(async () => { await send('Claim', pool.claim(me)); await load(); });
+          JS
+          npm install --no-audit --no-fund @noir-lang/noir_js@1.0.0-beta.22 @noir-lang/acvm_js@1.0.0-beta.22 @noir-lang/noirc_abi@1.0.0-beta.22 @aztec/bb.js@5.0.0-nightly.20260522 ethers@6.13.4 vite@5.4.11 vite-plugin-node-polyfills@0.22.0
+          node --check src/main.js
+          npx vite build
+      - name: Commit the built page
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tickets
+          git commit -m "Build private tickets page" || exit 0
+          git pull --rebase
+          git push
