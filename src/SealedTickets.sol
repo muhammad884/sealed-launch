@@ -36,6 +36,7 @@ contract SealedTickets {
     uint256 public joinCount;
 
     mapping(uint256 => address) public depositor;
+    mapping(uint256 => bytes32) public leafAt; // lets anyone rebuild the root
     mapping(bytes32 => bool) public leafUsed;
     mapping(bytes32 => bool) public nullifierUsed;
     mapping(address => uint256) public joined;
@@ -70,6 +71,7 @@ contract SealedTickets {
         if (ticketCount == MAX_TICKETS) revert Full();
         leafUsed[leaf] = true;
         depositor[ticketCount] = msg.sender;
+        leafAt[ticketCount] = leaf;
         emit Deposited(ticketCount++, leaf);
     }
 
