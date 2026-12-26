@@ -1,0 +1,126 @@
+name: prove-page
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: noir-lang/noirup@v0.1.5
+        with:
+          toolchain: 1.0.0-beta.22
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Compile the circuit and compute test inputs
+        run: |
+          mkdir -p web/src helper/src build-ticket/src
+          cp zk/ticket.nr build-ticket/src/main.nr
+          printf '[package]\nname = "ticket"\ntype = "bin"\nauthors = [""]\n\n[dependencies]\n' > build-ticket/Nargo.toml
+          (cd build-ticket && nargo compile)
+          cp build-ticket/target/ticket.json web/src/ticket.json
+          printf '[package]\nname = "helper"\ntype = "bin"\nauthors = [""]\n\n[dependencies]\n' > helper/Nargo.toml
+          cat > helper/src/main.nr <<'NR'
+          fn main() {}
+
+          fn hash2(a: Field, b: Field) -> Field {
+              std::hash::pedersen_hash([a, b])
+          }
+
+          #[test]
+          fn print_inputs() {
+              let mut node = hash2(22, 11);
+              for _ in 0..8 {
+                  node = hash2(node, 0);
+              }
+              println(node);
+              println(hash2(22, 7));
+          }
+          NR
+          (cd helper && nargo test --show-output) | grep -E '^0x[0-9a-f]+$' > values.txt
+          test "$(wc -l < values.txt)" = "2"
+          printf '{"secret":"11","nullifier":"22","path":["0","0","0","0","0","0","0","0"],"is_right":[false,false,false,false,false,false,false,false],"root":"%s","nullifier_hash":"%s","launch_id":"7","recipient":"99"}\n' "$(sed -n 1p values.txt)" "$(sed -n 2p values.txt)" > web/src/inputs.json
+      - name: Build the page
+        run: |
+          cd web
+          cat > package.json <<'JSON'
+          { "name": "prove-page", "private": true, "type": "module" }
+          JSON
+          cat > vite.config.js <<'JS'
+          import { defineConfig } from 'vite';
+          import { nodePolyfills } from 'vite-plugin-node-polyfills';
+          export default defineConfig({
+            base: './',
+            plugins: [nodePolyfills()],
+            build: { target: 'esnext', outDir: '../prove', emptyOutDir: true },
+            worker: { format: 'es' },
+          });
+          JS
+          cat > index.html <<'HTML'
+          <!doctype html>
+          <html lang="en">
+          <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width,initial-scale=1">
+          <title>Sealed-Launch · ZK proof test (experimental)</title>
+          <style>:root{color-scheme:light dark}body{font:16px/1.5 system-ui,sans-serif;max-width:560px;margin:0 auto;padding:16px}button{font:600 16px system-ui;padding:12px 16px}pre{white-space:pre-wrap;word-break:break-all}</style>
+          </head>
+          <body>
+          <h1>ZK proof test</h1>
+          <p><b>Experimental.</b> Makes a test ticket proof on this device. No wallet, no transaction. It downloads several MB.</p>
+          <button id="go">Make a proof</button>
+          <pre id="log"></pre>
+          <script type="module" src="./src/main.js"></script>
+          </body>
+          </html>
+          HTML
+          cat > src/main.js <<'JS'
+          import initACVM from '@noir-lang/acvm_js';
+          import initNoirC from '@noir-lang/noirc_abi';
+          import acvmUrl from '@noir-lang/acvm_js/web/acvm_js_bg.wasm?url';
+          import noircUrl from '@noir-lang/noirc_abi/web/noirc_abi_wasm_bg.wasm?url';
+          import { Noir } from '@noir-lang/noir_js';
+          import { Barretenberg, UltraHonkBackend } from '@aztec/bb.js';
+          import circuit from './ticket.json';
+          import inputs from './inputs.json';
+
+          const log = (m) => { document.getElementById('log').textContent += m + '\n'; };
+          const secs = (t) => ((performance.now() - t) / 1000).toFixed(1) + ' s';
+
+          document.getElementById('go').onclick = async (e) => {
+            e.target.disabled = true;
+            const start = performance.now();
+            try {
+              log('1. Loading…');
+              await Promise.all([initACVM(fetch(acvmUrl)), initNoirC(fetch(noircUrl))]);
+              const api = await Barretenberg.new({ threads: 1 });
+              const noir = new Noir(circuit);
+              const backend = new UltraHonkBackend(circuit.bytecode, api);
+              log('2. Computing the witness…');
+              const { witness } = await noir.execute(inputs);
+              log('3. Proving (this can take a while)…');
+              const t = performance.now();
+              const proof = await backend.generateProof(witness, { verifierTarget: 'evm' });
+              log('   proof: ' + proof.proof.length + ' bytes in ' + secs(t));
+              log('4. Checking the proof…');
+              const ok = await backend.verifyProof(proof, { verifierTarget: 'evm' });
+              log(ok ? 'PROOF OK. Total ' + secs(start) : 'PROOF FAILED');
+            } catch (err) {
+              log('ERROR: ' + String((err && err.message) || err).slice(0, 400));
+              e.target.disabled = false;
+            }
+          };
+          JS
+          npm install --no-audit --no-fund @noir-lang/noir_js@1.0.0-beta.22 @noir-lang/acvm_js@1.0.0-beta.22 @noir-lang/noirc_abi@1.0.0-beta.22 @aztec/bb.js@5.0.0-nightly.20260522 vite@5.4.11 vite-plugin-node-polyfills@0.22.0
+          npx vite build
+      - name: Commit the built page
+        run: |
+          du -sh prove
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add prove
+          git commit -m "Build ZK proof test page" || exit 0
+          git pull --rebase
+          git push
