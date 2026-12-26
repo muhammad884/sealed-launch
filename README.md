@@ -136,7 +136,9 @@ Everyone buys a ticket of the same price. Later an owner joins from another addr
 
 **Built:** the circuit (`zk/ticket.nr`), the pool contract (`src/SealedTickets.sol`, 7 tests with a mock verifier) and, in the `zk` workflow, a Barretenberg verifier with a full deposit, join and claim test using a **real proof** on a local EVM. The verifier is 17,406 bytes. Verifying a proof costs about 2.5 million gas.
 
-**Not built:** an app page, proof generation on a phone, a relayer and a public testnet run. It is separate from the V1 sale and adds no privacy to it.
+**Proof on a phone:** the [test page](https://sealed-launch-eta.vercel.app/prove/) made a proof in an Android browser in 13.6 seconds (92 seconds in total on a mobile connection, mostly loading) and checked it in the browser. It uses fixed test inputs, with no wallet and no transaction. This was one run on one phone.
+
+**Not built:** a ticket app, a relayer and a public testnet run. It is separate from the V1 sale and adds no privacy to it.
 
 **Limits:**
 
