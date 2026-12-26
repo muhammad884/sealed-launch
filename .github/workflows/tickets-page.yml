@@ -115,6 +115,7 @@ jobs:
             const s = await deploy('SealedTickets', [await v.getAddress(), await t.getAddress(), supply, ethers.parseEther('0.001'), now + 3900, 3600]);
             $('pool').value = await s.getAddress();
             log('Pool: ' + $('pool').value + ' (save this)');
+            try { localStorage.setItem('ticket:last', $('pool').value); } catch (e) {}
             await send('Approve', t.approve($('pool').value, supply));
             await send('Fund', s.fund());
             await load();
@@ -125,6 +126,7 @@ jobs:
             pool = new ethers.Contract($('pool').value.trim(), art.SealedTickets.abi, signer);
             const [d, j, n, joined, root] = await Promise.all([pool.depositEnd(), pool.joinEnd(), pool.ticketCount(), pool.joinCount(), pool.root()]);
             const t = (x) => new Date(Number(x) * 1000).toLocaleString();
+            try { localStorage.setItem('ticket:last', $('pool').value.trim()); } catch (e) {}
             $('info').textContent = 'Wallet: ' + me + '\nTickets: ' + n + ' · joined: ' + joined + '\nBuy until: ' + t(d) +
               '\n' + (root === ethers.ZeroHash ? 'Root not posted yet' : 'Join until: ' + t(j) + ', then claim');
             try { $('note').value ||= localStorage.getItem(key()) || ''; } catch (e) {}
@@ -181,9 +183,17 @@ jobs:
             await send('Join', pool.join(proof, nh, me));
             await load();
           }
+          try { $('pool').value = localStorage.getItem('ticket:last') || ''; } catch (e) {}
+          const why = (e) => {
+            let n;
+            try { n = e.revert?.name || pool.interface.parseError(e.data)?.name; } catch (x) {}
+            const m = { WrongPhase: 'Not allowed at this time. Check the times shown above.', NotCreator: 'Only the pool creator can do this.',
+              NullifierUsed: 'This ticket has already joined.', Nothing: 'Nothing to claim for this wallet.', BadProof: 'The proof was rejected.' };
+            return m[n] || String(e.shortMessage || e.message || e).slice(0, 300);
+          };
           const run = (f) => async () => {
             document.querySelectorAll('button').forEach((b) => (b.disabled = true));
-            try { await f(); } catch (e) { log('ERROR: ' + String(e.shortMessage || e.message || e).slice(0, 300)); }
+            try { await f(); } catch (e) { log('ERROR: ' + why(e)); }
             document.querySelectorAll('button').forEach((b) => (b.disabled = false));
           };
           $('create').onclick = run(create);
