@@ -151,3 +151,116 @@ jobs:
           }
           SOL
           forge test -vv --gas-report
+      - name: Full ticket flow with a real proof
+        run: |
+          mkdir -p flow/src flow/test
+          cp build-ticket/target/TicketVerifier.sol src/SealedTickets.sol flow/src/
+          cp test/Mock.sol flow/test/
+          printf '[profile.default]\nsrc = "src"\noptimizer = true\noptimizer_runs = 1\nevm_version = "paris"\nfs_permissions = [{ access = "read-write", path = "./" }]\n' > flow/foundry.toml
+          cat > flow/test/Flow.t.sol <<'SOL'
+          // SPDX-License-Identifier: MIT
+          pragma solidity >=0.8.21;
+
+          import "forge-std/Test.sol";
+          import {HonkVerifier} from "../src/TicketVerifier.sol";
+          import "../src/SealedTickets.sol";
+          import "./Mock.sol";
+
+          contract FlowTest is Test {
+              uint256 constant SUPPLY = 1000e18;
+              uint256 constant PRICE = 0.01 ether;
+              address constant FRESH = address(0xF1E54);
+              MockERC20 t;
+              SealedTickets pool;
+
+              function setUp() public {
+                  HonkVerifier v = new HonkVerifier();
+                  t = new MockERC20();
+                  pool = new SealedTickets(
+                      ITicketVerifier(address(v)), ITicketToken(address(t)), SUPPLY, PRICE, block.timestamp + 1 hours, 1 hours
+                  );
+                  t.mint(address(this), SUPPLY);
+                  t.approve(address(pool), SUPPLY);
+                  pool.fund();
+              }
+
+              receive() external payable {}
+
+              function test_writeLaunchId() public {
+                  vm.writeFile("launch.txt", vm.toString(pool.launchId()));
+              }
+
+              function test_flow() public {
+                  pool.deposit{value: PRICE}(vm.parseBytes32(vm.readLine("leaf0.txt")));
+                  pool.deposit{value: PRICE}(vm.parseBytes32(vm.readLine("leaf1.txt")));
+                  vm.warp(pool.depositEnd());
+                  pool.postRoot(vm.parseBytes32(vm.readLine("root.txt")));
+
+                  bytes memory proof = vm.readFileBinary("proof.bin");
+                  bytes32 nh = vm.parseBytes32(vm.readLine("nh.txt"));
+
+                  // a copied proof cannot be redirected to another address
+                  try pool.join(proof, nh, address(0xBAD)) {
+                      fail();
+                  } catch {}
+
+                  vm.prank(address(0x7E1A)); // a relayer sends it
+                  pool.join(proof, nh, FRESH);
+
+                  vm.expectRevert(SealedTickets.NullifierUsed.selector);
+                  pool.join(proof, nh, FRESH);
+
+                  vm.warp(pool.joinEnd());
+                  pool.claim(FRESH);
+                  assertEq(t.balanceOf(FRESH), SUPPLY);
+              }
+          }
+          SOL
+          (cd flow && forge install foundry-rs/forge-std --no-git && forge test --match-test test_writeLaunchId)
+          LAUNCH=$(cat flow/launch.txt)
+
+          cat > helper/src/main.nr <<NR
+          fn main() {}
+
+          fn hash2(a: Field, b: Field) -> Field {
+              std::hash::pedersen_hash([a, b])
+          }
+
+          #[test]
+          fn print_inputs() {
+              let leaf0 = hash2(22, 11);
+              let leaf1 = hash2(44, 33);
+              let mut node = hash2(leaf0, leaf1);
+              for _ in 1..8 {
+                  node = hash2(node, 0);
+              }
+              println(leaf0);
+              println(leaf1);
+              println(node);
+              println(hash2(22, $LAUNCH));
+          }
+          NR
+          (cd helper && nargo test --show-output) | tee helper.txt
+          grep -E '^0x[0-9a-f]+$' helper.txt > values.txt
+          test "$(wc -l < values.txt)" = "4"
+          LEAF0=$(sed -n 1p values.txt); LEAF1=$(sed -n 2p values.txt)
+          ROOT=$(sed -n 3p values.txt); NH=$(sed -n 4p values.txt)
+          echo "$LEAF0" > flow/leaf0.txt; echo "$LEAF1" > flow/leaf1.txt
+          echo "$ROOT" > flow/root.txt; echo "$NH" > flow/nh.txt
+
+          cd build-ticket
+          {
+            echo 'secret = "11"'
+            echo 'nullifier = "22"'
+            echo "path = [\"$LEAF1\",\"0\",\"0\",\"0\",\"0\",\"0\",\"0\",\"0\"]"
+            echo 'is_right = [false,false,false,false,false,false,false,false]'
+            echo "root = \"$ROOT\""
+            echo "nullifier_hash = \"$NH\""
+            echo "launch_id = \"$LAUNCH\""
+            echo 'recipient = "0xF1E54"'
+          } > Prover.toml
+          nargo execute
+          "$HOME/.bb/bb" prove -b target/ticket.json -w target/ticket.gz -k target/vk/vk -o target/flowproof -t evm
+          cp target/flowproof/proof ../flow/proof.bin
+          cd ../flow
+          forge test --match-test test_flow -vvv --gas-report
