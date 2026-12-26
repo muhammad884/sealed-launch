@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 jobs:
-  nargo:
+  bid_proof:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -15,3 +15,17 @@ jobs:
           toolchain: 1.0.0-beta.22
       - run: nargo test
         working-directory: zk/bid_proof
+  ticket:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: noir-lang/noirup@v0.1.5
+        with:
+          toolchain: 1.0.0-beta.22
+      # The circuit is one file, zk/ticket.nr. Build a Noir project around it.
+      - run: |
+          mkdir -p build-ticket/src
+          cp zk/ticket.nr build-ticket/src/main.nr
+          printf '[package]\nname = "ticket"\ntype = "bin"\nauthors = [""]\n\n[dependencies]\n' > build-ticket/Nargo.toml
+      - run: nargo test
+        working-directory: build-ticket
