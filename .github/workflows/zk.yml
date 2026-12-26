@@ -62,3 +62,92 @@ jobs:
         with:
           name: ticket-verifier
           path: build-ticket/target/TicketVerifier.sol
+      - name: Make a real proof
+        run: |
+          mkdir -p helper/src
+          printf '[package]\nname = "helper"\ntype = "bin"\nauthors = [""]\n\n[dependencies]\n' > helper/Nargo.toml
+          cat > helper/src/main.nr <<'NR'
+          fn main() {}
+
+          fn hash2(a: Field, b: Field) -> Field {
+              std::hash::pedersen_hash([a, b])
+          }
+
+          #[test]
+          fn print_inputs() {
+              // ticket (secret 11, nullifier 22) alone in the left-most leaf, launch 7
+              let mut node = hash2(22, 11);
+              for _ in 0..8 {
+                  node = hash2(node, 0);
+              }
+              println(node);
+              println(hash2(22, 7));
+          }
+          NR
+          (cd helper && nargo test --show-output) | tee helper.txt
+          ROOT=$(grep -E '^0x[0-9a-f]+$' helper.txt | sed -n 1p)
+          NH=$(grep -E '^0x[0-9a-f]+$' helper.txt | sed -n 2p)
+          test -n "$ROOT" && test -n "$NH"
+          cd build-ticket
+          {
+            echo 'secret = "11"'
+            echo 'nullifier = "22"'
+            echo 'path = ["0","0","0","0","0","0","0","0"]'
+            echo 'is_right = [false,false,false,false,false,false,false,false]'
+            echo "root = \"$ROOT\""
+            echo "nullifier_hash = \"$NH\""
+            echo 'launch_id = "7"'
+            echo 'recipient = "99"'
+          } > Prover.toml
+          nargo execute
+          "$HOME/.bb/bb" prove -b target/ticket.json -w target/ticket.gz -k target/vk/vk -o target/proof -t evm
+      - name: Verify the real proof on the EVM
+        run: |
+          cd size
+          mkdir -p test
+          cp ../build-ticket/target/proof/proof proof.bin
+          cp ../build-ticket/target/proof/public_inputs inputs.bin
+          echo 'fs_permissions = [{ access = "read", path = "./" }]' >> foundry.toml
+          forge install foundry-rs/forge-std --no-git
+          cat > test/RealProof.t.sol <<'SOL'
+          // SPDX-License-Identifier: MIT
+          pragma solidity >=0.8.21;
+
+          import "forge-std/Test.sol";
+          import "../src/TicketVerifier.sol";
+
+          contract RealProofTest is Test {
+              HonkVerifier v;
+
+              function setUp() public {
+                  v = new HonkVerifier();
+              }
+
+              function _inputs() internal view returns (bytes32[] memory out) {
+                  bytes memory raw = vm.readFileBinary("inputs.bin");
+                  assertEq(raw.length, 4 * 32);
+                  out = new bytes32[](4);
+                  for (uint256 i = 0; i < 4; i++) {
+                      bytes32 w;
+                      assembly {
+                          w := mload(add(raw, mul(add(i, 1), 32)))
+                      }
+                      out[i] = w;
+                  }
+              }
+
+              function test_RealProofVerifies() public {
+                  assertTrue(v.verify(vm.readFileBinary("proof.bin"), _inputs()));
+              }
+
+              function test_ChangedRecipientFails() public {
+                  bytes32[] memory inputs = _inputs();
+                  inputs[3] = bytes32(uint256(100));
+                  bytes memory proof = vm.readFileBinary("proof.bin");
+                  try v.verify(proof, inputs) returns (bool ok) {
+                      assertFalse(ok);
+                  } catch {}
+              }
+          }
+          SOL
+          forge test -vv --gas-report
