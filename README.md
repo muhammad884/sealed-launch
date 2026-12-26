@@ -93,7 +93,7 @@ Safety rules in the rail and launcher:
 ## Tests
 
 - **In-browser (16):** run them on the live site under More > Tests.
-- **Foundry:** 27 tests for `SealedLaunch`, 9 for its v2 rules, 18 for `SealedRail` and 14 for `OpenFourLauncher` with a mock Core (including fuzz tests), plus tests for the trade module and preset validator, and fuzz tests with 20 bidders for both sale contracts. They run on every push in GitHub Actions (solc 0.8.28, EVM `paris`). The last checked run had 89 tests passed and 0 failed.
+- **Foundry:** 27 tests for `SealedLaunch`, 9 for its v2 rules, 18 for `SealedRail` and 14 for `OpenFourLauncher` with a mock Core (including fuzz tests), plus tests for the trade module and preset validator, and fuzz tests with 20 bidders for both sale contracts. They run on every push in GitHub Actions (solc 0.8.28, EVM `paris`). The last checked full run before the ticket contract had 89 tests passed and 0 failed; `SealedTickets` adds 7.
 
 Reproduce:
 
@@ -130,14 +130,20 @@ The contracts do not hide network metadata such as your IP address. Payments, re
 
 It has no on-chain verifier and is **not** connected to the contracts or the frontend, so it gives users no privacy today. It does not hide BNB payments, refunds, token claims or transaction metadata.
 
-### Private tickets (proposed, not implemented)
+### Private tickets (experimental prototype)
 
-The idea is to reduce the link between the wallet that funds a bid and the wallet that takes part, using equal-sized tickets, ZK proofs and nullifiers (so a ticket cannot be used twice). It would not guarantee anonymity:
+Everyone buys a ticket of the same price. Later an owner joins from another address with a ZK proof that does not say which ticket is theirs. A nullifier stops a ticket from being used twice, and the proof is bound to the receiving address.
 
-- It only helps if many people use it.
-- Funding trails, the number of tickets bought and timing may still link wallets.
-- A relayer operator may see metadata.
-- It needs new contracts, new circuits and a security review.
+**Built:** the circuit (`zk/ticket.nr`), the pool contract (`src/SealedTickets.sol`, 7 tests with a mock verifier) and, in the `zk` workflow, a Barretenberg verifier with a full deposit, join and claim test using a **real proof** on a local EVM. The verifier is 17,406 bytes. Verifying a proof costs about 2.5 million gas.
+
+**Not built:** an app page, proof generation on a phone, a relayer and a public testnet run. It is separate from the V1 sale and adds no privacy to it.
+
+**Limits:**
+
+- The creator posts the Merkle root. A false root could add fake tickets; anyone can rebuild it from the deposit events to check.
+- A ticket that never joins is not refunded once the root is posted.
+- It only helps if many people use it. Funding trails, ticket counts and timing may still link wallets, and a relayer may see metadata.
+- It has had no security review.
 
 See [docs/privacy-v2.md](docs/privacy-v2.md).
 
