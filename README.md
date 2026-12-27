@@ -94,7 +94,7 @@ Safety rules in the rail and launcher:
 ## Tests
 
 - **In-browser (16):** run them on the live site under More > Tests.
-- **Foundry:** 27 tests for `SealedLaunch`, 9 for its v2 rules, 18 for `SealedRail` and 14 for `OpenFourLauncher` with a mock Core (including fuzz tests), plus tests for the trade module and preset validator, and fuzz tests with 20 bidders for both sale contracts. They run on every push in GitHub Actions (solc 0.8.28, EVM `paris`). The last checked full run before the ticket contract had 89 tests passed and 0 failed; `SealedTickets` adds 7.
+- **Foundry:** 27 tests for `SealedLaunch`, 9 for its v2 rules, 18 for `SealedRail` and 14 for `OpenFourLauncher` with a mock Core (including fuzz tests), plus tests for the trade module and preset validator, and fuzz tests with 20 bidders for both sale contracts. They run on every push in GitHub Actions (solc 0.8.28, EVM `paris`). The last checked full run before the ticket contract had 89 tests passed and 0 failed; `SealedTickets` adds 10.
 
 Reproduce:
 
@@ -135,17 +135,18 @@ It has no on-chain verifier and is **not** connected to the contracts or the fro
 
 Everyone buys a ticket of the same price. Later an owner joins from another address with a ZK proof that does not say which ticket is theirs. A nullifier stops a ticket from being used twice, and the proof is bound to the receiving address.
 
-**Built:** the circuit (`zk/ticket.nr`), the pool contract (`src/SealedTickets.sol`, 7 tests with a mock verifier) and, in the `zk` workflow, a Barretenberg verifier with a full deposit, join and claim test using a **real proof** on a local EVM. The verifier is 17,406 bytes. Verifying a proof costs about 2.5 million gas.
+**Built:** the circuit (`zk/ticket.nr`), the pool contract (`src/SealedTickets.sol`, 10 tests with a mock verifier) and, in the `zk` workflow, a Barretenberg verifier with a full deposit, join and claim test using a **real proof** on a local EVM. The verifier is 17,406 bytes. Verifying a proof costs about 2.5 million gas.
 
 **Proof on a phone:** the [test page](https://sealed-launch-eta.vercel.app/prove/) made a proof in an Android browser in 13.6 seconds (92 seconds in total on a mobile connection, mostly loading) and checked it in the browser. It uses fixed test inputs, with no wallet and no transaction. This was one run on one phone.
 
 **Public testnet run:** the builder used the [ticket app](https://sealed-launch-eta.vercel.app/tickets/) on a phone to create a pool, buy a ticket, post the root, join with a proof made on the phone, and claim ([pool on BscScan](https://testnet.bscscan.com/address/0x53bE53a764664897b29De14E14A90f638815a25E)). There was **one ticket and one wallet** for both buying and joining, so this shows that the flow works, not that it hid anyone.
 
-**Not built:** a relayer. It is separate from the V1 sale and adds no privacy to it.
+**Not built:** a relayer. A safe one needs a funded signing key on a server, which this project does not run. It is separate from the V1 sale and adds no privacy to it.
 
 **Limits:**
 
-- The creator posts the Merkle root. A false root could add fake tickets; anyone can rebuild it from the deposit events to check.
+- The creator posts the Merkle root. A false root could add fake tickets or leave real ones out. The contract cannot detect this; the app has a button that rebuilds the root from the stored leaves, and it refuses to join on a mismatch.
+- The contract now rejects nullifier values outside the proof field. The testnet pool above was deployed before this check.
 - A ticket that never joins is not refunded once the root is posted.
 - It only helps if many people use it. Funding trails, ticket counts and timing may still link wallets, and a relayer may see metadata.
 - It has had no security review.
