@@ -51,8 +51,17 @@ jobs:
           cat > index.html <<'HTML'
           <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
           <title>Sealed-Launch · Private tickets (experimental)</title>
-          <style>:root{color-scheme:light dark}body{font:16px/1.5 system-ui,sans-serif;max-width:560px;margin:0 auto;padding:16px}button,input{font:16px system-ui;padding:11px;margin:4px 0;border-radius:8px}button{font-weight:600}input{width:100%;box-sizing:border-box}pre{white-space:pre-wrap;word-break:break-all}section{border-top:1px solid #8886;padding:8px 0}</style></head><body>
-          <h1>Private tickets</h1>
+          <style>
+          :root{--bg:#fff;--fg:#0f2a37;--mut:#5b6b75;--card:#f4f7f8;--bd:#d9e2e6;--ac:#f2a33c;--acfg:#3a2500;color-scheme:light dark}
+          @media(prefers-color-scheme:dark){:root{--bg:#0c1a22;--fg:#eaf2f5;--mut:#9fb3bd;--card:#14272f;--bd:#233a45}}
+          *{box-sizing:border-box}body{margin:0 auto;max-width:560px;padding:14px;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,sans-serif}
+          h1{font-size:20px}section{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin:12px 0}
+          body>p{background:var(--ac);color:var(--acfg);border-radius:12px;padding:10px 12px;font-size:14px}
+          button{background:var(--ac);color:var(--acfg);border:0;border-radius:10px;padding:11px 14px;font:600 16px system-ui;min-height:44px}button:disabled{opacity:.5}
+          input{width:100%;padding:11px;margin:6px 0;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);font:inherit}
+          pre{white-space:pre-wrap;word-break:break-word;font-size:14px}
+          </style></head><body>
+          <h1>Sealed-Launch · Private tickets</h1>
           <p><b>Experimental, unaudited, BSC testnet only.</b> Privacy only appears if many people buy tickets and you join from a different wallet. Funding that wallet from your first one links them. The creator posts the root.</p>
           <section><button id="create">Create a test pool (8 approvals)</button></section>
           <section><input id="pool" placeholder="Pool address"><button id="load">Connect and load</button><pre id="info"></pre></section>
