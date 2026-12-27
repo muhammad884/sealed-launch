@@ -1,6 +1,6 @@
 # Privacy V2: assessment and plan
 
-**This is a design note. Privacy V2 is not built or deployed.** The current contracts stay as they are. One small experiment exists: the circuit in `zk/bid_proof`, with its tests run in CI. It has no on-chain verifier, the app does not use it, and it adds no privacy to V1. Gas and phone proving time are not measured.
+**Status.** V1 is unchanged. A separate, unaudited prototype of Architecture B now exists: `zk/ticket.nr`, `src/SealedTickets.sol` and an app at `/tickets/`. It has one public BSC testnet run with one ticket and one wallet ([pool](https://testnet.bscscan.com/address/0x53bE53a764664897b29De14E14A90f638815a25E)), so it has not demonstrated privacy between users. There is no relayer, and the creator posts the Merkle root. The circuit in `zk/bid_proof` is not connected to anything.
 
 ## What V1 protects
 
