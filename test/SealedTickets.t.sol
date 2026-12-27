@@ -122,4 +122,31 @@ contract SealedTicketsTest is Test {
         vm.prank(creator);
         pool.withdraw();
     }
+
+    function test_RejectsValuesOutsideTheField() public {
+        _open(1);
+        uint256 field = pool.FIELD();
+        vm.expectRevert(SealedTickets.BadParams.selector);
+        pool.join("", bytes32(field + 1), fresh);
+    }
+
+    function test_ZeroRecipientReverts() public {
+        _open(1);
+        vm.expectRevert(SealedTickets.BadParams.selector);
+        pool.join("", bytes32(uint256(1)), address(0));
+    }
+
+    function test_CannotClaimWithoutJoiningAndRootIsFinal() public {
+        _open(2);
+        vm.expectRevert(SealedTickets.WrongPhase.selector);
+        vm.prank(creator);
+        pool.postRoot(bytes32(uint256(5)));
+        pool.join("", bytes32(uint256(1)), fresh);
+        vm.warp(pool.joinEnd());
+        vm.expectRevert(SealedTickets.Nothing.selector);
+        pool.claim(address(0xBAD));
+        pool.claim(fresh);
+        vm.expectRevert(SealedTickets.Nothing.selector);
+        pool.claim(fresh);
+    }
 }
