@@ -15,6 +15,7 @@ flowchart LR
 - **Run driven from a phone wallet:** [SealedLaunch on BscScan](https://testnet.bscscan.com/address/0xdd42c3efb8586bd8275041e81d6ab6743a5eefcd)
 - **Earlier v1 run (kept for history):** [v1 on BscScan](https://testnet.bscscan.com/address/0xac950ce10a280b11ac4a953c36f3ef1bf5c626c8)
 - **Create your own test launch:** https://sealed-launch-eta.vercel.app/create.html
+- **Private tickets (experimental, BSC testnet):** https://sealed-launch-eta.vercel.app/tickets/
 - **License:** MIT
 - **Status:** prototype. Testnet only. **Not audited.**
 
@@ -138,7 +139,9 @@ Everyone buys a ticket of the same price. Later an owner joins from another addr
 
 **Proof on a phone:** the [test page](https://sealed-launch-eta.vercel.app/prove/) made a proof in an Android browser in 13.6 seconds (92 seconds in total on a mobile connection, mostly loading) and checked it in the browser. It uses fixed test inputs, with no wallet and no transaction. This was one run on one phone.
 
-**Not built:** a ticket app, a relayer and a public testnet run. It is separate from the V1 sale and adds no privacy to it.
+**Public testnet run:** the builder used the [ticket app](https://sealed-launch-eta.vercel.app/tickets/) on a phone to create a pool, buy a ticket, post the root, join with a proof made on the phone, and claim ([pool on BscScan](https://testnet.bscscan.com/address/0x53bE53a764664897b29De14E14A90f638815a25E)). There was **one ticket and one wallet** for both buying and joining, so this shows that the flow works, not that it hid anyone.
+
+**Not built:** a relayer. It is separate from the V1 sale and adds no privacy to it.
 
 **Limits:**
 
