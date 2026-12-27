@@ -19,6 +19,8 @@ contract SealedTickets {
     uint256 public constant MAX_TICKETS = 256; // depth 8 circuit
     uint256 public constant ROOT_WINDOW = 1 days;
     uint256 public constant MIN_WINDOW = 1 hours;
+    // BN254 scalar field: a value and value + FIELD are the same number inside the proof
+    uint256 public constant FIELD = 21888242871839275222246405745257275088548364400416034343698204186575808495617;
 
     ITicketVerifier public immutable verifier;
     ITicketToken public immutable token;
@@ -79,6 +81,7 @@ contract SealedTickets {
         if (msg.sender != creator) revert NotCreator();
         if (block.timestamp < depositEnd || block.timestamp >= depositEnd + ROOT_WINDOW) revert WrongPhase();
         if (root != bytes32(0) || r == bytes32(0)) revert WrongPhase();
+        if (uint256(r) >= FIELD) revert BadParams();
         root = r;
         joinEnd = block.timestamp + joinWindow;
         emit RootPosted(r, joinEnd);
@@ -87,6 +90,8 @@ contract SealedTickets {
     /// @notice Anyone may send this (for example a relayer). The proof is bound to `recipient`.
     function join(bytes calldata proof, bytes32 nullifierHash, address recipient) external {
         if (root == bytes32(0) || block.timestamp >= joinEnd) revert WrongPhase();
+        // without this a ticket could be used again as nullifierHash + FIELD
+        if (uint256(nullifierHash) >= FIELD || recipient == address(0)) revert BadParams();
         if (nullifierUsed[nullifierHash]) revert NullifierUsed();
         nullifierUsed[nullifierHash] = true;
         bytes32[] memory inputs = new bytes32[](4);
