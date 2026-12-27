@@ -67,6 +67,7 @@ jobs:
           <section><input id="pool" placeholder="Pool address"><button id="load">Connect and load</button><pre id="info"></pre></section>
           <section><button id="buy">1. Buy a ticket (0.001 tBNB)</button><input id="note" placeholder="Your secret ticket note: back it up, never share"></section>
           <section><button id="root">2. Creator: post the root</button></section>
+          <section><button id="check">Check the posted root</button></section>
           <section><button id="join">3. Join with a ZK proof</button></section>
           <section><button id="claim">4. Claim tokens</button></section>
           <pre id="log"></pre>
@@ -210,6 +211,12 @@ jobs:
           $('buy').onclick = run(buy);
           $('root').onclick = run(postRoot);
           $('join').onclick = run(join);
+          $('check').onclick = run(async () => {
+            const list = await leaves(), posted = await pool.root();
+            if (posted === ethers.ZeroHash) return log('Root not posted yet.');
+            const ok = list.length && (await tree(list, 0)).root === posted;
+            log(ok ? 'Root matches the ' + list.length + ' tickets in the contract.' : 'WARNING: the root does NOT match the tickets. Do not trust this pool.');
+          });
           $('claim').onclick = run(async () => { await send('Claim', pool.claim(me)); await load(); });
           JS
           npm install --no-audit --no-fund @noir-lang/noir_js@1.0.0-beta.22 @noir-lang/acvm_js@1.0.0-beta.22 @noir-lang/noirc_abi@1.0.0-beta.22 @aztec/bb.js@5.0.0-nightly.20260522 ethers@6.13.4 vite@5.4.11 vite-plugin-node-polyfills@0.22.0
